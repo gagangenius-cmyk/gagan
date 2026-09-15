@@ -77,7 +77,21 @@
   --muted-foreground:   var(--dmc-muted);
   --destructive:        var(--dmc-red);
   --destructive-foreground: #FFFFFF;
-  --radius:             0.75rem;
+  --radius:             0.5rem;
+
+  /* Immigration Tool CRM theme overrides. */
+  --dmc-green:          #0F766E;
+  --dmc-green-dark:     #14213D;
+  --dmc-green-medium:   #1D4E89;
+  --dmc-green-light:    #14B8A6;
+  --dmc-green-soft:     #E6FFFA;
+  --dmc-green-softer:   #F7FAFC;
+  --dmc-ink:            #102033;
+  --dmc-muted:          #64748B;
+  --dmc-border:         #D7E3EA;
+  --dmc-gold:           #F59E0B;
+  --dmc-gold-soft:      #FEF3C7;
+  --dmc-gold-dark:      #B45309;
 }
 
 @theme inline {
@@ -146,14 +160,16 @@ body {
 }
 
 ::selection {
-  background: rgba(199, 151, 62, 0.25);
+  background: rgba(20, 184, 166, 0.22);
   color: var(--dmc-ink);
 }
 
 /* ── Page shell ─────────────────────────────────────────────────── */
 .cmg-page-shell {
   background:
-    linear-gradient(180deg, rgba(251, 246, 236, 0.92), rgba(253, 250, 244, 0.98) 240px),
+    radial-gradient(circle at top left, rgba(20, 184, 166, 0.14), transparent 28rem),
+    radial-gradient(circle at top right, rgba(245, 158, 11, 0.12), transparent 24rem),
+    linear-gradient(180deg, rgba(247, 250, 252, 0.96), rgba(255, 255, 255, 0.98) 260px),
     var(--background);
 }
 
@@ -167,7 +183,7 @@ body {
 /* ── Focus ring ─────────────────────────────────────────────────── */
 .cmg-focus { outline: none; }
 .cmg-focus:focus {
-  box-shadow: 0 0 0 3px rgba(42, 38, 32, 0.20);
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.22);
 }
 
 /* ── Tailwind blue → Global Navigator navy remaps ────────────────── */
@@ -212,10 +228,10 @@ body {
 
 .focus\:ring-blue-500:focus,
 .focus\:ring-blue-400:focus {
-  --tw-ring-color: rgba(42, 38, 32, 0.35) !important;
+  --tw-ring-color: rgba(20, 184, 166, 0.35) !important;
 }
 
-.ring-blue-500 { --tw-ring-color: rgba(42, 38, 32, 0.35) !important; }
+.ring-blue-500 { --tw-ring-color: rgba(20, 184, 166, 0.35) !important; }
 
 /* ── Indigo / violet → Global Navigator navy remaps ──────────────── */
 .bg-indigo-600,
@@ -230,7 +246,7 @@ body {
 ::-webkit-scrollbar { width: 12px; height: 12px; }
 ::-webkit-scrollbar-track { background: var(--dmc-green-softer); }
 ::-webkit-scrollbar-thumb {
-  background: #D8C595;
+  background: #B6CAD4;
   border-radius: 6px;
   border: 2px solid var(--dmc-green-softer);
 }
@@ -238,7 +254,7 @@ body {
 ::-webkit-scrollbar-corner { background: var(--dmc-green-softer); }
 
 /* Firefox */
-* { scrollbar-width: auto; scrollbar-color: #D8C595 var(--dmc-green-softer); }
+* { scrollbar-width: auto; scrollbar-color: #B6CAD4 var(--dmc-green-softer); }
 
 /* ── Sidebar nav scrollbar (always visible, styled) ─────────────── */
 .sidebar-nav {
@@ -249,7 +265,7 @@ body {
   width: 5px;
 }
 .sidebar-nav::-webkit-scrollbar-track {
-  background: #FBF6EC;
+  background: #F7FAFC;
   border-radius: 4px;
 }
 .sidebar-nav::-webkit-scrollbar-thumb {
@@ -265,7 +281,7 @@ body {
   min-height: 104px;
   overflow: hidden;
   background:
-    linear-gradient(135deg, rgba(251, 246, 236, 0.95), rgba(255, 255, 255, 0.96) 46%, rgba(247, 233, 201, 0.55)),
+    linear-gradient(135deg, rgba(15, 118, 110, 0.10), rgba(255, 255, 255, 0.98) 46%, rgba(245, 158, 11, 0.14)),
     #ffffff;
 }
 
@@ -274,7 +290,7 @@ body {
   position: absolute;
   inset: -60% auto -60% -45%;
   width: 62%;
-  background: linear-gradient(100deg, transparent, rgba(199, 151, 62, 0.30), transparent);
+  background: linear-gradient(100deg, transparent, rgba(20, 184, 166, 0.26), transparent);
   transform: rotate(14deg);
   animation: dmc-brand-sheen 5.8s ease-in-out infinite;
   pointer-events: none;
@@ -298,8 +314,8 @@ body {
 
 .dmc-one-subtitle {
   color: var(--dmc-green-dark);
-  background: rgba(247, 233, 201, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(231, 220, 195, 0.9);
+  background: rgba(230, 255, 250, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(20, 184, 166, 0.22);
 }
 
 @keyframes dmc-brand-sheen {

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
@@ -184,7 +183,7 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
         { name: 'Targets', href: '/admin/targets', icon: Target, permissions: ['transfers.manage', 'sales.view'] },
         { name: 'Lead Transfers', href: '/admin/lead-transfers', icon: RefreshCw, permission: 'transfers.manage' },
         { name: 'B2B', href: '/admin/b2b', icon: Briefcase, permission: 'b2b.manage' },
-        { name: 'Immigration Tools', href: '/admin/immigration-tools', icon: Plane, permission: 'leads.view' },
+        { name: 'Immigration Tool', href: '/admin/immigration-tools', icon: Plane, permission: 'leads.view' },
       ]
     },
     {
@@ -335,7 +334,7 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const allNavigationItems = navigationGroups.flatMap(group => group.items);
 
   const filteredNavigation = allNavigationItems.filter(item => {
-    if (item.ceoOnly && !isCeo(user as any)) return false;
+    if (item.ceoOnly && !isCeo(user)) return false;
     if (!canAccessAdminPath(user, item.href)) return false;
 
     const itemPermissions = item.permissions || (item.permission ? [item.permission] : []);
@@ -434,11 +433,8 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
       `}>
         <div className="dmc-one-brand flex items-center justify-between px-5 py-4 border-b border-[var(--cmg-border)] flex-shrink-0">
           <div className="flex min-w-0 items-center">
-            <div className="dmc-one-logo-frame relative h-14 w-24 flex-shrink-0">
-              <Image src="/logo.png" alt="Inzeit Business Consultants" fill sizes="96px" className="object-contain" priority />
-            </div>
-            <div className="ml-3 min-w-0">
-              <span className="dmc-one-title block leading-tight">Inzeit</span>
+            <div className="min-w-0">
+              <span className="dmc-one-title block leading-tight">Immigration Tool</span>
               <span className="dmc-one-subtitle mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
                 CRM
               </span>
@@ -476,7 +472,7 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
                           w-full flex items-center px-3 py-2.5 text-sm font-medium rounded-md transition-all duration-150 border-l-[3px]
                           ${isActive
                             ? 'bg-[var(--cmg-blue-soft)] text-[var(--cmg-blue)] border-[var(--dmc-gold)] font-semibold'
-                            : 'text-[var(--cmg-muted)] border-transparent hover:bg-[#F6EEDC] hover:text-[var(--cmg-ink)] hover:translate-x-0.5'
+                            : 'text-[var(--cmg-muted)] border-transparent hover:bg-[var(--cmg-blue-soft)] hover:text-[var(--cmg-ink)] hover:translate-x-0.5'
                           }
                         `}
                       >
@@ -498,7 +494,7 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
         </nav>
 
         {/* User info in sidebar */}
-        <div className="p-4 border-t border-[var(--cmg-border)] flex-shrink-0 bg-[#FDFBF6]">
+        <div className="p-4 border-t border-[var(--cmg-border)] flex-shrink-0 bg-slate-50">
           <div className="flex items-center">
             <div className="w-9 h-9 bg-[var(--cmg-blue-soft)] rounded-full flex items-center justify-center">
               <User className="w-5 h-5 text-[var(--cmg-blue)]" />
@@ -559,7 +555,7 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
                           type="button"
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => openSearchResult(result.href)}
-                          className="block w-full px-4 py-3 text-left hover:bg-[#F6EEDC]"
+                          className="block w-full px-4 py-3 text-left hover:bg-[var(--cmg-blue-soft)]"
                         >
                           <div className="flex items-center justify-between gap-3">
                             <span className="truncate text-sm font-medium text-[var(--cmg-ink)]">{result.title}</span>

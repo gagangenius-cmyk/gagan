@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Globe2, Plane } from 'lucide-react';
 import CanadaEligibilitySnapshot from '@/components/immigration-tools/CanadaEligibilitySnapshot';
 import CanadaCrsCalculator from '@/components/immigration-tools/CanadaCrsCalculator';
 import CanadaPnpMatcher from '@/components/immigration-tools/CanadaPnpMatcher';
@@ -22,7 +22,7 @@ const canadaTabs = [
   { id: 'snapshot', label: 'Eligibility Snapshot' },
   { id: 'crs', label: 'CRS Calculator' },
   { id: 'pnp', label: 'PNP Matcher' },
-  { id: 'clb', label: 'IELTS/PTE → CLB' },
+  { id: 'clb', label: 'IELTS/PTE to CLB' },
   { id: 'processing', label: 'Processing Times' },
 ] as const;
 
@@ -41,7 +41,7 @@ export default function ImmigrationToolsPage() {
   const [tab, setTab] = useState<TabId>('snapshot');
 
   const tabs = country === 'canada' ? canadaTabs : australiaTabs;
-  const accent = country === 'canada' ? 'var(--cmg-red)' : '#2563eb';
+  const accent = country === 'canada' ? 'var(--cmg-red)' : 'var(--cmg-blue)';
 
   const selectCountry = (next: Country) => {
     setCountry(next);
@@ -50,87 +50,96 @@ export default function ImmigrationToolsPage() {
 
   return (
     <ImmigrationToolsProvider>
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-md bg-[var(--cmg-blue)] text-lg font-bold text-white">GN</div>
+      <div className="mx-auto max-w-5xl space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--cmg-ink)]">Immigration Tools</h1>
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--cmg-muted)]">Sales Module · Inzeit CRM</p>
+          <h1 className="text-2xl font-bold text-[var(--cmg-ink)]">Immigration Tool</h1>
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--cmg-muted)]">
+            CRM sales screening workspace
+          </p>
         </div>
-      </div>
 
-      <div className="flex items-start gap-2 rounded-md border border-[var(--cmg-border)] bg-white px-4 py-3 text-sm text-[var(--cmg-muted)]">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--dmc-gold)]" />
-        <span>Estimates for sales screening only — not official assessments. Always confirm with an RCIC / MARA agent before advising a client.</span>
-      </div>
-
-      <LeadPicker />
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={() => selectCountry('canada')}
-          className={`flex items-center gap-3 rounded-md border-2 px-4 py-3 text-left transition-colors ${
-            country === 'canada' ? 'border-[var(--cmg-red)] bg-red-50' : 'border-[var(--cmg-border)] bg-white hover:bg-slate-50'
-          }`}
-        >
-          <span className="text-2xl">🇨🇦</span>
+        <div className="flex items-start gap-2 rounded-md border border-[var(--cmg-border)] bg-white px-4 py-3 text-sm text-[var(--cmg-muted)] shadow-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--dmc-gold)]" />
           <span>
-            <span className="block font-semibold text-[var(--cmg-ink)]">Canada</span>
-            <span className="block text-xs text-[var(--cmg-muted)]">Express Entry, CRS &amp; PNP</span>
+            Estimates for sales screening only - not official assessments. Always confirm with an RCIC / MARA agent before advising a client.
           </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => selectCountry('australia')}
-          className={`flex items-center gap-3 rounded-md border-2 px-4 py-3 text-left transition-colors ${
-            country === 'australia' ? 'border-blue-600 bg-blue-50' : 'border-[var(--cmg-border)] bg-white hover:bg-slate-50'
-          }`}
-        >
-          <span className="text-2xl">🇦🇺</span>
-          <span>
-            <span className="block font-semibold text-[var(--cmg-ink)]">Australia</span>
-            <span className="block text-xs text-[var(--cmg-muted)]">Points test, fees &amp; eligibility</span>
-          </span>
-        </button>
-      </div>
+        </div>
 
-      <div className="flex flex-wrap gap-2">
-        {tabs.map((item) => (
+        <LeadPicker />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
-            key={item.id}
             type="button"
-            onClick={() => setTab(item.id)}
-            className="rounded-full px-4 py-1.5 text-sm font-medium transition-colors"
-            style={tab === item.id
-              ? { backgroundColor: accent, color: 'white' }
-              : { backgroundColor: 'white', color: 'var(--cmg-muted)', border: '1px solid var(--cmg-border)' }}
+            onClick={() => selectCountry('canada')}
+            className={`group flex items-center gap-3 rounded-md border-2 px-4 py-3 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+              country === 'canada' ? 'border-[var(--cmg-red)] bg-red-50' : 'border-[var(--cmg-border)] bg-white hover:bg-slate-50'
+            }`}
           >
-            {item.label}
+            <span className="flex h-10 w-10 items-center justify-center rounded-md bg-red-100 text-[var(--cmg-red)]">
+              <BadgeCheck className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block font-semibold text-[var(--cmg-ink)]">Canada</span>
+              <span className="block text-xs text-[var(--cmg-muted)]">Express Entry, CRS &amp; PNP</span>
+            </span>
           </button>
-        ))}
+
+          <button
+            type="button"
+            onClick={() => selectCountry('australia')}
+            className={`group flex items-center gap-3 rounded-md border-2 px-4 py-3 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+              country === 'australia'
+                ? 'border-[var(--cmg-blue)] bg-[var(--cmg-blue-soft)]'
+                : 'border-[var(--cmg-border)] bg-white hover:bg-slate-50'
+            }`}
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-md bg-[var(--cmg-blue-soft)] text-[var(--cmg-blue)]">
+              <Globe2 className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block font-semibold text-[var(--cmg-ink)]">Australia</span>
+              <span className="block text-xs text-[var(--cmg-muted)]">Points test, fees &amp; eligibility</span>
+            </span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5"
+              style={tab === item.id
+                ? { backgroundColor: accent, color: 'white' }
+                : { backgroundColor: 'white', color: 'var(--cmg-muted)', border: '1px solid var(--cmg-border)' }}
+            >
+              {item.id === 'processing' && <Plane className="h-3.5 w-3.5" />}
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {country === 'canada' ? (
+          <>
+            {tab === 'snapshot' && <CanadaEligibilitySnapshot />}
+            {tab === 'crs' && <CanadaCrsCalculator />}
+            {tab === 'pnp' && <CanadaPnpMatcher />}
+            {tab === 'clb' && <CanadaClbConverter />}
+            {tab === 'processing' && <CanadaProcessingTimes />}
+          </>
+        ) : (
+          <>
+            {tab === 'snapshot' && <AustraliaEligibilityChecker />}
+            {tab === 'crs' && <AustraliaPointsCalculator />}
+            {tab === 'fees' && <AustraliaFeeEstimator />}
+            {tab === 'clb' && <AustraliaClbConverter />}
+            {tab === 'processing' && <AustraliaProcessingTimes />}
+          </>
+        )}
+
+        <HistoryPanel />
       </div>
-
-      {country === 'canada' ? (
-        <>
-          {tab === 'snapshot' && <CanadaEligibilitySnapshot />}
-          {tab === 'crs' && <CanadaCrsCalculator />}
-          {tab === 'pnp' && <CanadaPnpMatcher />}
-          {tab === 'clb' && <CanadaClbConverter />}
-          {tab === 'processing' && <CanadaProcessingTimes />}
-        </>
-      ) : (
-        <>
-          {tab === 'snapshot' && <AustraliaEligibilityChecker />}
-          {tab === 'crs' && <AustraliaPointsCalculator />}
-          {tab === 'fees' && <AustraliaFeeEstimator />}
-          {tab === 'clb' && <AustraliaClbConverter />}
-          {tab === 'processing' && <AustraliaProcessingTimes />}
-        </>
-      )}
-
-      <HistoryPanel />
-    </div>
     </ImmigrationToolsProvider>
   );
 }

@@ -6,12 +6,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { FormValidationProvider } from '@/components/ui/form-validation-provider';
 
 export const metadata: Metadata = {
-  title: "Inzeit CRM",
-  description: "Lead, client, operations, and reporting platform for Inzeit Business Consultants.",
-  icons: {
-    icon: '/logo.png',
-    apple: '/logo.png',
-  },
+  title: "Immigration Tool",
+  description: "Lead, client, operations, and reporting CRM for immigration teams.",
 };
 
 export default function RootLayout({

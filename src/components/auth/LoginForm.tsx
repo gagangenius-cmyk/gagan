@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useRef, useCallback } from 'react'
-import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
@@ -55,10 +54,8 @@ const ROUTE_POINTS = [
 ]
 const ROUTE_PATH = 'M8,86 C 22,70 32,78 46,68 C 58,60 56,48 66,42 C 76,36 82,26 92,18'
 
-// A dotted globe, echoing the mark on the Inzeit logo itself, made
-// interactive: it tracks the pointer while hovered and idles into a slow
-// spin otherwise. Ties the brand mark into the login page rather than using
-// it as flat wordmark artwork.
+// A dotted globe that reinforces the immigration workspace without needing
+// a bitmap logo. It tracks the pointer while hovered and idles slowly.
 function BrandGlobe({ reduceMotion }: { reduceMotion: boolean }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const [angle, setAngle] = useState(-12)
@@ -72,8 +69,7 @@ function BrandGlobe({ reduceMotion }: { reduceMotion: boolean }) {
     setAngle(percent * 18)
   }, [])
 
-  // Dots tracing one meridian arc, matching the dotted-globe texture in the
-  // logo mark instead of a flat ring of latitude/longitude lines.
+  // Dots tracing one meridian arc instead of a flat ring of latitude lines.
   const dots = Array.from({ length: 26 }).map((_, i) => {
     const t = i / 25
     const theta = t * Math.PI
@@ -281,8 +277,6 @@ export default function LoginForm() {
         className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] bg-white border border-[var(--cmg-border)]/70 shadow-xl rounded-xl overflow-hidden"
       >
         <div className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-[var(--cmg-blue-dark)] px-10 py-10 text-white">
-          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[var(--dmc-gold)]/25 blur-3xl" />
-          <div className="pointer-events-none absolute -left-16 bottom-0 h-64 w-64 rounded-full bg-[var(--dmc-gold)]/10 blur-3xl" />
           <BrandGlobe reduceMotion={reduceMotion} />
           <FlightPath reduceMotion={reduceMotion} />
 
@@ -292,21 +286,19 @@ export default function LoginForm() {
             animate="show"
             variants={{ show: { transition: { staggerChildren: 0.09, delayChildren: 0.1 } } }}
           >
-            <motion.div variants={fadeUp} transition={{ duration: 0.5 }} className="inline-flex bg-white rounded-md p-4 shadow-sm ring-1 ring-[var(--dmc-gold)]/30">
-              <div className="relative h-20 w-44">
-                <Image src="/logo.png" alt="Inzeit Business Consultants" fill sizes="176px" className="object-contain" priority />
-              </div>
+            <motion.div variants={fadeUp} transition={{ duration: 0.5 }} className="inline-flex rounded-md border border-white/15 bg-white/10 px-4 py-2 shadow-sm">
+              <span className="text-sm font-semibold uppercase tracking-wide text-white">Immigration Tool</span>
             </motion.div>
 
             <div className="mt-10 max-w-lg">
               <motion.p variants={fadeUp} transition={{ duration: 0.5 }} className="text-sm font-semibold uppercase text-[#D9A94A]">
-                Inzeit Business Consultants
+                Immigration Tool CRM
               </motion.p>
               <motion.h1 variants={fadeUp} transition={{ duration: 0.5 }} className="mt-3 text-4xl font-bold leading-tight">
-                Inzeit CRM Portal
+                Immigration Tool
               </motion.h1>
               <motion.p variants={fadeUp} transition={{ duration: 0.5 }} className="mt-4 text-base leading-7 text-[#E7DFC9]">
-                A focused workspace for leads, clients, operations, payments, and reporting across every Inzeit branch.
+                A focused workspace for leads, clients, operations, payments, and reporting across every immigration case.
               </motion.p>
             </div>
 
@@ -349,8 +341,8 @@ export default function LoginForm() {
         <div className="flex items-center justify-center p-6 sm:p-10">
           <div className="w-full max-w-md">
             <div className="lg:hidden mb-8 flex justify-center">
-              <div className="relative h-20 w-44">
-                <Image src="/logo.png" alt="Inzeit Business Consultants" fill sizes="176px" className="object-contain" priority />
+              <div className="rounded-md border border-[var(--cmg-border)] bg-white px-4 py-2 text-sm font-bold uppercase tracking-wide text-[var(--cmg-blue)] shadow-sm">
+                Immigration Tool
               </div>
             </div>
 
@@ -369,7 +361,7 @@ export default function LoginForm() {
                 <p className="text-[var(--cmg-muted)]">
                   {mfaStep
                     ? 'Enter the 6-digit code from your authenticator app, or one of your backup codes.'
-                    : 'Sign in to continue to the Inzeit workspace.'}
+                    : 'Sign in to continue to the Immigration Tool workspace.'}
                 </p>
               </motion.div>
 
@@ -557,7 +549,7 @@ export default function LoginForm() {
                   <p className="text-sm text-[var(--cmg-muted)] mb-3">
                     Immigration simplified for every client interaction.
                   </p>
-                  <p className="text-xs font-semibold uppercase text-[var(--cmg-blue)]">Inzeit Business Consultants</p>
+                  <p className="text-xs font-semibold uppercase text-[var(--cmg-blue)]">Immigration Tool</p>
                 </div>
               </motion.div>
             </motion.div>

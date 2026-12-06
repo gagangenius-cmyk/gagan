@@ -22,9 +22,13 @@ import { sequelize } from '@/lib/sequelize';
 import { runOnce } from '@/lib/runOnce';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
-const REFRESH_IDLE_TTL_MS = 7 * 24 * 60 * 60 * 1000;      // sliding: unused for 7 days -> expired
-const REFRESH_ABSOLUTE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // hard cap: sign in again after 30 days
-const ROTATION_GRACE_MS = 30 * 1000;
+// All session timestamps are computed and compared by the database (NOW()),
+// never in Node: the app server's local timezone and the DB server's differ,
+// and mixing the two clocks made fresh rotations look hours old.
+const REFRESH_IDLE_TTL_DAYS = 7;       // sliding: unused for 7 days -> expired
+const REFRESH_ABSOLUTE_TTL_DAYS = 30;  // hard cap: sign in again after 30 days
+const ROTATION_GRACE_SECONDS = 30;
+const REFRESH_IDLE_TTL_MS = REFRESH_IDLE_TTL_DAYS * 24 * 60 * 60 * 1000;
 
 export const ACCESS_COOKIE = 'auth-token';
 export const REFRESH_COOKIE = 'refresh-token';
@@ -61,10 +65,11 @@ export async function createSession(employeeId: number, meta: SessionMeta = {}) 
   await ensureSessionsTable();
   const id = crypto.randomUUID();
   const refreshToken = newRefreshToken();
-  const now = Date.now();
+  // sql-safe: TTL values are numeric module constants
   await sequelize.query(
     `INSERT INTO crm_auth_sessions (id, employee_id, refresh_hash, user_agent, ip, expires_at, absolute_expires_at)
-     VALUES (:id, :employeeId, :hash, :userAgent, :ip, :expiresAt, :absoluteExpiresAt)`,
+     VALUES (:id, :employeeId, :hash, :userAgent, :ip,
+             NOW() + INTERVAL ${REFRESH_IDLE_TTL_DAYS} DAY, NOW() + INTERVAL ${REFRESH_ABSOLUTE_TTL_DAYS} DAY)`,
     {
       replacements: {
         id,
@@ -72,8 +77,6 @@ export async function createSession(employeeId: number, meta: SessionMeta = {}) 
         hash: hashToken(refreshToken),
         userAgent: (meta.userAgent || '').slice(0, 255) || null,
         ip: (meta.ip || '').slice(0, 64) || null,
-        expiresAt: new Date(now + REFRESH_IDLE_TTL_MS),
-        absoluteExpiresAt: new Date(now + REFRESH_ABSOLUTE_TTL_MS),
       },
     },
   );
@@ -83,13 +86,16 @@ export async function createSession(employeeId: number, meta: SessionMeta = {}) 
 type SessionRow = {
   id: string;
   employee_id: number;
-  refresh_hash: string;
-  previous_hash: string | null;
-  rotated_at: string | Date | null;
-  expires_at: string | Date;
-  absolute_expires_at: string | Date;
   revoked_at: string | Date | null;
+  /** 1 when the row is past its idle or absolute expiry (evaluated by MySQL). */
+  is_expired: number;
+  /** 1 when rotated within the grace window (evaluated by MySQL). */
+  in_grace: number;
 };
+
+const SESSION_COLUMNS = `id, employee_id, revoked_at,
+  (expires_at <= NOW() OR absolute_expires_at <= NOW()) AS is_expired,
+  (rotated_at IS NOT NULL AND rotated_at >= NOW() - INTERVAL ${ROTATION_GRACE_SECONDS} SECOND) AS in_grace`;
 
 export type RotationResult =
   | { ok: true; employeeId: number; sessionId: string; refreshToken: string | null }
@@ -107,19 +113,18 @@ export async function rotateSession(refreshToken: string, meta: SessionMeta = {}
 
   return sequelize.transaction(async (transaction) => {
     const [current] = await sequelize.query<SessionRow>(
-      `SELECT * FROM crm_auth_sessions WHERE refresh_hash = :hash LIMIT 1 FOR UPDATE`,
+      `SELECT ${SESSION_COLUMNS} FROM crm_auth_sessions WHERE refresh_hash = :hash LIMIT 1 FOR UPDATE`,
       { replacements: { hash }, type: QueryTypes.SELECT, transaction },
     );
 
     if (!current) {
       const [previous] = await sequelize.query<SessionRow>(
-        `SELECT * FROM crm_auth_sessions WHERE previous_hash = :hash LIMIT 1 FOR UPDATE`,
+        `SELECT ${SESSION_COLUMNS} FROM crm_auth_sessions WHERE previous_hash = :hash LIMIT 1 FOR UPDATE`,
         { replacements: { hash }, type: QueryTypes.SELECT, transaction },
       );
       if (!previous) return { ok: false, reason: 'unknown' } as const;
       if (previous.revoked_at) return { ok: false, reason: 'revoked' } as const;
-      const rotatedAt = previous.rotated_at ? new Date(previous.rotated_at).getTime() : 0;
-      if (Date.now() - rotatedAt <= ROTATION_GRACE_MS) {
+      if (Number(previous.in_grace) === 1) {
         return { ok: true, employeeId: previous.employee_id, sessionId: previous.id, refreshToken: null } as const;
       }
       await sequelize.query(
@@ -131,22 +136,22 @@ export async function rotateSession(refreshToken: string, meta: SessionMeta = {}
     }
 
     if (current.revoked_at) return { ok: false, reason: 'revoked' } as const;
-    const now = Date.now();
-    if (new Date(current.expires_at).getTime() <= now || new Date(current.absolute_expires_at).getTime() <= now) {
+    if (Number(current.is_expired) === 1) {
       return { ok: false, reason: 'expired' } as const;
     }
 
     const next = newRefreshToken();
+    // sql-safe: TTL values are numeric module constants
     await sequelize.query(
       `UPDATE crm_auth_sessions
        SET previous_hash = refresh_hash, refresh_hash = :nextHash, rotated_at = NOW(), last_used_at = NOW(),
-           expires_at = LEAST(:expiresAt, absolute_expires_at), ip = COALESCE(:ip, ip), user_agent = COALESCE(:userAgent, user_agent)
+           expires_at = LEAST(NOW() + INTERVAL ${REFRESH_IDLE_TTL_DAYS} DAY, absolute_expires_at),
+           ip = COALESCE(:ip, ip), user_agent = COALESCE(:userAgent, user_agent)
        WHERE id = :id`,
       {
         replacements: {
           id: current.id,
           nextHash: hashToken(next),
-          expiresAt: new Date(now + REFRESH_IDLE_TTL_MS),
           ip: (meta.ip || '').slice(0, 64) || null,
           userAgent: (meta.userAgent || '').slice(0, 255) || null,
         },

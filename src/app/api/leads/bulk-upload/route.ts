@@ -107,6 +107,32 @@ export async function POST(request: NextRequest) {
     // sharing an email/phone would otherwise both pass the DB-only check.
     const seenInBatch = new Set<string>();
 
+    // Reference lookups repeat across rows (same counselor / source / campaign
+    // names), so each distinct name is resolved once per upload, not per row.
+    const memo = <T,>(load: (key: string) => Promise<T>) => {
+      const cache = new Map<string, Promise<T>>();
+      return (name: string) => {
+        const key = name.trim().toLowerCase();
+        if (!cache.has(key)) cache.set(key, load(name));
+        return cache.get(key)!;
+      };
+    };
+    const findEmployeeByName = memo(async (name) => {
+      const [employee] = await sequelize.query<{ id: number; branch: number | null; region: number | null }>(
+        'SELECT id, branch, region FROM crm_employee WHERE LOWER(TRIM(name)) = LOWER(:name) LIMIT 1',
+        { replacements: { name: name.trim() }, type: QueryTypes.SELECT }
+      );
+      return employee || null;
+    });
+    const findMarketSourceId = memo((name) => resolveLeadReferenceId('market_source', name).catch(() => null));
+    const findCampaignId = memo(async (name) => {
+      const [campaignRow] = await sequelize.query<{ id: number }>(
+        'SELECT id FROM crm_campaigns WHERE LOWER(TRIM(campaign)) = LOWER(:name) LIMIT 1',
+        { replacements: { name: name.trim() }, type: QueryTypes.SELECT }
+      );
+      return campaignRow?.id || 0;
+    });
+
     for (const [index, row] of rows.entries()) {
       const rowNumber = index + 2; // header is row 1
 
@@ -144,10 +170,7 @@ export async function POST(request: NextRequest) {
         let branchId = fallbackBranchId;
         let regionId = fallbackRegionId;
         if (counselorName) {
-          const [employee] = await sequelize.query<{ id: number; branch: number | null; region: number | null }>(
-            'SELECT id, branch, region FROM crm_employee WHERE LOWER(TRIM(name)) = LOWER(:name) LIMIT 1',
-            { replacements: { name: counselorName }, type: QueryTypes.SELECT }
-          );
+          const employee = await findEmployeeByName(counselorName);
           if (employee?.id) {
             assignToId = employee.id;
             branchId = Number(employee.branch || 0) || fallbackBranchId;
@@ -161,9 +184,8 @@ export async function POST(request: NextRequest) {
         // uses for manual lead entry, including its known-alias table).
         let marketSourceId: number | null = null;
         if (marketSourceName) {
-          try {
-            marketSourceId = await resolveLeadReferenceId('market_source', marketSourceName);
-          } catch {
+          marketSourceId = await findMarketSourceId(marketSourceName);
+          if (marketSourceId === null) {
             warnings.push({ row: rowNumber, warning: `Market source "${marketSourceName}" not found` });
           }
         }
@@ -171,12 +193,8 @@ export async function POST(request: NextRequest) {
         // Campaign name -> crm_campaigns.id
         let campaignId = 0;
         if (campaignName) {
-          const [campaignRow] = await sequelize.query<{ id: number }>(
-            'SELECT id FROM crm_campaigns WHERE LOWER(TRIM(campaign)) = LOWER(:name) LIMIT 1',
-            { replacements: { name: campaignName }, type: QueryTypes.SELECT }
-          );
-          if (campaignRow?.id) campaignId = campaignRow.id;
-          else warnings.push({ row: rowNumber, warning: `Campaign "${campaignName}" not found` });
+          campaignId = await findCampaignId(campaignName);
+          if (!campaignId) warnings.push({ row: rowNumber, warning: `Campaign "${campaignName}" not found` });
         }
 
         // Reject rather than flag: a lead whose phone or email already exists

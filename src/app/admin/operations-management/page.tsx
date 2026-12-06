@@ -6,10 +6,13 @@ import { RecordCard, RecordList, SortButtonRow } from '@/components/shared/Respo
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Filter, FileText, User, Building2, Globe, Calendar, DollarSign, ExternalLink, Eye, Receipt, FileCheck, Activity, ChevronDown, X, Briefcase, ArrowLeftRight } from 'lucide-react';
-import ConversationHistoryModal from '@/components/shared/ConversationHistoryModal';
-import CaseTransferModal from '@/components/admin/CaseTransferModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { deriveProductTypeFromLabel } from '@/lib/clientPortalProducts';
+import dynamic from 'next/dynamic';
+
+// Shown only on demand - loaded when first rendered, not with the page.
+const ConversationHistoryModal = dynamic(() => import('@/components/shared/ConversationHistoryModal'), { ssr: false });
+const CaseTransferModal = dynamic(() => import('@/components/admin/CaseTransferModal'), { ssr: false });
 
 interface DmcForumLeadsContract {
   id: number;

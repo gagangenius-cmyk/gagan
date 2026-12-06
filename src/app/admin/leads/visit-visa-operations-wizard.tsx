@@ -3,7 +3,7 @@
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useEffect, useState } from 'react';
 import { loadOperationStages, uploadOperationFiles } from '@/lib/operationsData';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m as motion, AnimatePresence } from 'framer-motion';
 import {
   User, FileText, ClipboardList, Video, MessageSquare,
   TrendingUp, MessageCircle, Key, FileEdit, ChevronRight,

@@ -6,9 +6,12 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { canAccessAdminPath, getDefaultAdminPathForUser } from '@/lib/roleAccess';
 import { isCeo, isFoeOrCeo } from '@/lib/roleChecks';
-import NotificationCenter from '@/components/notifications/NotificationCenter';
-import ForcePasswordChangeModal from '@/components/auth/ForcePasswordChangeModal';
 import FoeWorkloadSidebar, { type CounselorWorkload, type WorkloadPeriod } from '@/components/leads/FoeWorkloadSidebar';
+import dynamic from 'next/dynamic';
+
+// Shown only on demand - loaded when first rendered, not with the page.
+const NotificationCenter = dynamic(() => import('@/components/notifications/NotificationCenter'), { ssr: false });
+const ForcePasswordChangeModal = dynamic(() => import('@/components/auth/ForcePasswordChangeModal'), { ssr: false });
 import {
   BarChart3,
   Users,

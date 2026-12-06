@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m as motion, AnimatePresence } from 'framer-motion';
 import { Lead } from '@/types/lead';
 import { useAuth } from '@/contexts/AuthContext';
 import { isFinanceOrAccounts, isCeo } from '@/lib/roleChecks';

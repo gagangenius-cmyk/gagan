@@ -6,12 +6,15 @@ import { RecordCard, RecordList, SortButtonRow } from '@/components/shared/Respo
 import { useState, useEffect, useCallback } from 'react';
 import { CrmClientsAttributes } from '@/models';
 import { Printer, DollarSign, X, AlertCircle, CheckCircle, Loader2, Receipt, KeyRound, FileCheck2, Send, FileText, Eye } from 'lucide-react';
-import ConversationHistoryModal from '@/components/shared/ConversationHistoryModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { BANK_PAYMENT_OPTIONS, CARD_PAYMENT_OPTIONS } from '@/lib/paymentOptions';
 import { getLeadBranchDetails, printReceipt as printReceiptDocument } from '@/lib/receiptTemplate';
 import { useDebounce } from '@/hooks/useDebounce';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import dynamic from 'next/dynamic';
+
+// Shown only on demand - loaded when first rendered, not with the page.
+const ConversationHistoryModal = dynamic(() => import('@/components/shared/ConversationHistoryModal'), { ssr: false });
 
 // The client-list API joins each client's lead to its crm_branch record, so
 // the receipt can show that client's actual branch instead of always Dubai.

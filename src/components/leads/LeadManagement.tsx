@@ -5,7 +5,7 @@ import { useSortableData, SortableTh } from '@/components/ui/sortable-th';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m as motion } from 'framer-motion';
 import {
   Search, Plus, Edit, Trash2, Download, Upload, Users,
   Filter, Calendar, Phone, Mail, MapPin, DollarSign, MessageCircle,
@@ -14,14 +14,17 @@ import {
   Receipt, AlertCircle, Printer, Loader2, ChevronsLeft, ChevronsRight, ChevronLeft, ChevronRight, RotateCcw, ExternalLink, XCircle,
   ClipboardCheck
 } from 'lucide-react';
-import LeadKanbanSimple from './LeadKanbanSimple';
-import ConversationHistoryModal from '@/components/shared/ConversationHistoryModal';
 import { Lead } from '@/types/lead';
 import { useAuth } from '@/contexts/AuthContext';
 import { isBranchManagerOrCeo, isCeo, isFoe, isFoeOrBranchManagerOrCeo, isCounsellor } from '@/lib/roleChecks';
 import { BANK_PAYMENT_OPTIONS, CARD_PAYMENT_OPTIONS } from '@/lib/paymentOptions';
 import { getLeadBranchDetails, printReceipt as printReceiptDocument } from '@/lib/receiptTemplate';
 import { useLeadFilterOptions, EMPTY_LEAD_FILTER_OPTIONS } from '@/hooks/useLookups';
+import dynamic from 'next/dynamic';
+
+// Shown only on demand - loaded when first rendered, not with the page.
+const LeadKanbanSimple = dynamic(() => import('./LeadKanbanSimple'), { ssr: false });
+const ConversationHistoryModal = dynamic(() => import('@/components/shared/ConversationHistoryModal'), { ssr: false });
 
 interface LeadManagementProps {
   onLeadSelect?: (lead: Lead) => void;

@@ -66,6 +66,9 @@ const nextConfig: NextConfig = {
   // Self-contained server bundle for the Docker image (Dockerfile.prod copies
   // .next/standalone and runs server.js).
   output: "standalone",
+  // Database drivers are loaded from node_modules at runtime instead of being
+  // bundled (Sequelize references optional dialect packages we do not install).
+  serverExternalPackages: ["sequelize", "mysql2"],
   poweredByHeader: false,
   compress: true,
   async headers() {

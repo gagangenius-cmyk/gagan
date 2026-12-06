@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { uploadOperationFiles } from '@/lib/operationsData';
 import { useOperationStages, useSaveOperationStage } from '@/hooks/useOperationsQueries';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m as motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, ChevronLeft, Save, CheckCircle, FolderCheck, MessageCircle, Milestone, type LucideIcon } from 'lucide-react';
 import ClientDocumentsPanel from './ClientDocumentsPanel';
 import ClientChatPanel from './ClientChatPanel';

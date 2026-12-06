@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { uploadOperationFiles } from '@/lib/operationsData';
 import { useOperationStages, useSaveOperationStage } from '@/hooks/useOperationsQueries';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m as motion, AnimatePresence } from 'framer-motion';
 import {
   User, FileText, Award, Globe as GlobeIcon, MapPin, FolderOpen, Files, Send, ScrollText, FlagOff,
   ChevronRight, ChevronLeft, Save, CheckCircle, FolderCheck, MessageSquare

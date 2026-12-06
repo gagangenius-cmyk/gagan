@@ -4,33 +4,9 @@ import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { X, Send, MessageSquare, Phone, MapPin, Loader2 } from 'lucide-react';
 
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-} from 'chart.js';
-import { Line, Bar, Pie, Doughnut } from 'react-chartjs-2';
+import { SimpleLineChart, SimpleBarChart, SimplePieChart } from '@/components/charts/SimpleCharts';
 import { useAuth } from '@/contexts/AuthContext';
 
-// Register Chart.js components ONCE
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement
-);
 
 type ChangeType = 'increase' | 'decrease';
 
@@ -273,32 +249,6 @@ export default function AdminDashboard() {
       setRemarkSaving(false);
     }
   }, [modalLeadId, remarkText, user?.id]);
-
-  const chartOptions = useMemo(
-    () => ({
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { position: 'top' as const },
-        tooltip: { enabled: true },
-      },
-      scales: {
-        y: { beginAtZero: true },
-      },
-    }),
-    []
-  );
-
-  const pieOptions = useMemo(
-    () => ({
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { position: 'right' as const },
-      },
-    }),
-    []
-  );
 
   const leadsChartData = useMemo(
     () => ({
@@ -825,7 +775,7 @@ export default function AdminDashboard() {
           >
             <h3 className="mb-4 text-lg font-semibold text-gray-900">Lead Generation Trend</h3>
             <div className="h-64">
-              <Line data={leadsChartData} options={chartOptions} />
+              <SimpleLineChart data={leadsChartData} />
             </div>
           </motion.section>
 
@@ -837,7 +787,7 @@ export default function AdminDashboard() {
           >
             <h3 className="mb-4 text-lg font-semibold text-gray-900">Revenue Trend</h3>
             <div className="h-64">
-              <Bar data={revenueChartData} options={chartOptions} />
+              <SimpleBarChart data={revenueChartData} />
             </div>
           </motion.section>
         </div>
@@ -851,7 +801,7 @@ export default function AdminDashboard() {
           >
             <h3 className="mb-4 text-lg font-semibold text-gray-900">Conversion Funnel</h3>
             <div className="h-64">
-              <Doughnut data={conversionChartData} options={pieOptions} />
+              <SimplePieChart data={conversionChartData} doughnut />
             </div>
           </motion.section>
 
@@ -863,7 +813,7 @@ export default function AdminDashboard() {
           >
             <h3 className="mb-4 text-lg font-semibold text-gray-900">Employees by Department</h3>
             <div className="h-64">
-              <Pie data={departmentChartData} options={pieOptions} />
+              <SimplePieChart data={departmentChartData} />
             </div>
           </motion.section>
         </div>

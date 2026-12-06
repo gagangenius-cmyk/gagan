@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 const itemStatuses = ['Pending', 'Completed', 'Waived'] as const;
 type ItemStatus = typeof itemStatuses[number];
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
     const data = await HRService.listExitChecklists({
       employeeId: searchParams.get('employee_id') || undefined,
       checklistId: searchParams.get('checklist_id') || undefined,
-      limit: Number.parseInt(searchParams.get('limit') || '100', 10),
+      limit: parseLimit(searchParams.get('limit'), 100),
     });
 
     return NextResponse.json({

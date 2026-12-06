@@ -5,6 +5,7 @@ import { CrmExpense, CrmBranch } from '@/models';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isCeo, isFinanceOrAccounts } from '@/lib/roleChecks';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     const coaAccountId = Number(searchParams.get('coaAccountId') || '') || null;
     const approved = searchParams.get('approved') || '';
     const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
-    const limit = Math.min(200, Math.max(1, parseInt(searchParams.get('limit') || '50')));
+    const limit = Math.min(200, parseLimit(searchParams.get('limit'), 50));
 
     const conditions: string[] = ['1=1'];
     const replacements: Record<string, any> = {};

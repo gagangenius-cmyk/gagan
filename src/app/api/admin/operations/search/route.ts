@@ -5,6 +5,7 @@ import { findProductAgreementTemplate } from '@/lib/productAgreementTemplates';
 import { verifyToken } from '@/lib/auth';
 import { isCeo } from '@/lib/roleChecks';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 let dbReady = false;
 const ensureDB = async () => {
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest) {
     const operationsModule = searchParams.get('module') || '';
     const product = searchParams.get('product') || operationsModule;
     const status = searchParams.get('status') || '';
-    const parsedLimit = Number.parseInt(searchParams.get('limit') || '50', 10);
+    const parsedLimit = parseLimit(searchParams.get('limit'), 50);
     const limit = Math.min(Number.isNaN(parsedLimit) ? 50 : parsedLimit, 1000);
 
     const productTemplate = findProductAgreementTemplate(product);

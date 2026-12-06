@@ -3,6 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { CrmcForumLeadsContracts } from '@/models';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { parseLimit } from '@/lib/pagination';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const leadId = Number.parseInt(searchParams.get('leadId') || '', 10);
     const page = Number.parseInt(searchParams.get('page') || '1', 10);
-    const limit = Number.parseInt(searchParams.get('limit') || '50', 10);
+    const limit = parseLimit(searchParams.get('limit'), 50);
     const search = searchParams.get('search') || '';
     const status = searchParams.get('status') || '';
 

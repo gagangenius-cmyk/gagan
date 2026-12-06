@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RenewalReminderService, renewalReminderRules } from '@/services/renewal-reminder-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['pro.view']);
   if (isAuthError(auth)) return auth;
   try {
     const { searchParams } = new URL(request.url);
-    const limit = Number.parseInt(searchParams.get('limit') || '100', 10);
+    const limit = parseLimit(searchParams.get('limit'), 100);
     const [logs, items, tracker] = await Promise.all([
       RenewalReminderService.listNotificationLogs(limit),
       RenewalReminderService.collectRenewalItems({ windowDays: RenewalReminderService.getMaxThresholdDays() }),

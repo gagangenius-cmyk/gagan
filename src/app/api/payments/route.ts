@@ -3,6 +3,7 @@ import { Crm3partyPayment, Crm3partyPaymentDet, CrmcForumLeads } from '@/models'
 import { requireAuth, isAuthError } from '@/lib/apiAuth'
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks'
 import { CACHE_TAGS, invalidateReportCaches } from '@/lib/reportCache'
+import { parseLimit } from '@/lib/pagination';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['payments.view', 'finance.view'])
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '10')
+    const limit = parseLimit(searchParams.get('limit'), 10)
     const leadId = searchParams.get('leadId')
     const status = searchParams.get('status')
     const paymentMethod = searchParams.get('paymentMethod')

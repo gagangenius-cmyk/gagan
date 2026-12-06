@@ -13,6 +13,7 @@ import { ensureClientActualNameColumn } from '@/lib/ensureClientActualNameColumn
 import { buildDefaultLeadData, insertLeadRecord } from '@/lib/leadDefaults'
 import { captureError } from '@/lib/errorTracking'
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 interface CountResult {
   total: number
@@ -77,7 +78,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '10')
+    const limit = parseLimit(searchParams.get('limit'), 10, 10000)
     const search = searchParams.get('search') || ''
     const status = searchParams.get('status')
     const priority = searchParams.get('priority')

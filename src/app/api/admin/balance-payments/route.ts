@@ -4,6 +4,7 @@ import { sequelize } from '@/lib/sequelize';
 import { verifyToken } from '@/lib/auth';
 import { isBranchManagerOrCeo, isFoe, canViewAllBranches } from '@/lib/roleChecks';
 import { resolveBranchCurrency } from '@/lib/branchCurrency';
+import { parseLimit } from '@/lib/pagination';
 
 /**
  * Opportunities with an outstanding balance, scoped by role:
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.max(1, Number.parseInt(searchParams.get('limit') || '20', 10));
+    const limit = parseLimit(searchParams.get('limit'), 20);
     const offset = (page - 1) * limit;
     const search = searchParams.get('search')?.trim();
 

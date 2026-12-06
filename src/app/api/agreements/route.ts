@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { models } from '@/models';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 const toPlain = (row: any) => row?.get ? row.get({ plain: true }) : row;
 
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
     const action = searchParams.get('action') || 'list';
     const id = searchParams.get('id');
     const status = searchParams.get('status');
-    const limit = Math.max(Number(searchParams.get('limit') || 10), 1);
+    const limit = parseLimit(searchParams.get('limit'), 10);
     const offset = Math.max(Number(searchParams.get('offset') || 0), 0);
 
     if (action === 'templates') {

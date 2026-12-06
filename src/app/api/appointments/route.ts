@@ -7,6 +7,7 @@ import { verifyToken } from '@/lib/auth'
 import { isCeo, isBranchManagerOrCeo, isFoe } from '@/lib/roleChecks'
 import { notifyUser } from '@/lib/notify'
 import { ensureAppointmentRemarksColumn } from '@/lib/ensureAppointmentRemarksColumn'
+import { parseLimit } from '@/lib/pagination';
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '10')
+    const limit = parseLimit(searchParams.get('limit'), 10)
     const counselorId = searchParams.get('counselorId')
     const date = searchParams.get('date')
     const status = searchParams.get('status')

@@ -5,6 +5,7 @@ import { verifyToken } from '@/lib/auth';
 import { isCeo } from '@/lib/roleChecks';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 const toPlain = (row: any) => row?.get ? row.get({ plain: true }) : row;
 
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const action = searchParams.get('action') || 'templates';
-    const limit = Math.max(Number(searchParams.get('limit') || 10), 1);
+    const limit = parseLimit(searchParams.get('limit'), 10);
     const offset = Math.max(Number(searchParams.get('offset') || 0), 0);
     const status = searchParams.get('status');
     const search = searchParams.get('search')?.toLowerCase() || '';

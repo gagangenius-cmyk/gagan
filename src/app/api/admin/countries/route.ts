@@ -4,6 +4,7 @@ import type { CrmCountryProcesAttributes } from '@/models/CrmCountryProces';
 import { Op } from 'sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isCeo } from '@/lib/roleChecks';
+import { parseLimit } from '@/lib/pagination';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['countries.manage']);
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const limit = parseLimit(searchParams.get('limit'), 10);
     const search = searchParams.get('search') || '';
     const status = searchParams.get('status') || '';
 

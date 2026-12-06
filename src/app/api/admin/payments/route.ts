@@ -18,6 +18,7 @@ async function assertLeadBranchWritable(auth: { branch?: string | number | null 
   return null;
 }
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { parseLimit } from '@/lib/pagination';
 
 // Ported from the legacy PHP third-party payment form (lead_extra_payment.php)
 // — only these "particulars" were ever taxed there; everything else (exam
@@ -53,7 +54,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const limit = parseLimit(searchParams.get('limit'), 10);
     const search = searchParams.get('search') || '';
     const type = searchParams.get('type') || 'thirdparty';
     const paymentMethod = searchParams.get('paymentMethod') || '';

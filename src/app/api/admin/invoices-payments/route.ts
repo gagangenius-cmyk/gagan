@@ -5,6 +5,7 @@ import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { canViewAllBranches, isBranchManagerOrCeo } from '@/lib/roleChecks';
 import { logDataAccess } from '@/lib/dataAccessAudit';
 import { captureError } from '@/lib/errorTracking';
+import { parseLimit } from '@/lib/pagination';
 
 let dbInitialized = false;
 const ensureDB = async () => { if (!dbInitialized) { await connectDB(); dbInitialized = true; } };
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     const dateTo = searchParams.get('dateTo') || '';
     const branch = searchParams.get('branch') || '';
     const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '20');
+    const limit = parseLimit(searchParams.get('limit'), 20);
 
     const currentUser = auth;
     const canViewAll = canViewAllBranches(auth);

@@ -4,6 +4,7 @@ import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo, canViewAllBranches } from '@/lib/roleChecks';
 import { sequelize } from '@/lib/sequelize';
+import { parseLimit } from '@/lib/pagination';
 
 const attendanceStatuses = ['Present', 'Absent', 'Late', 'Half-Day', 'Leave', 'Holiday'] as const;
 const attendanceSources = ['Manual', 'Biometric', 'Import'] as const;
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest) {
       dateTo: searchParams.get('date_to') || undefined,
       status: searchParams.get('status') || undefined,
       source: searchParams.get('source') || undefined,
-      limit: Number.parseInt(searchParams.get('limit') || '100', 10),
+      limit: parseLimit(searchParams.get('limit'), 100),
     });
 
     return NextResponse.json({ data: records });

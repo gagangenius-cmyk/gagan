@@ -4,6 +4,7 @@ import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { logDataAccess } from '@/lib/dataAccessAudit';
 import { captureError } from '@/lib/errorTracking';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 // Owner records (passport/Emirates ID/POA/bank signatories) are the most
 // restricted PRO data — gated the same way the authenticated /api/v1 twin of
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const records = await PROService.listOwnerDocuments({
       role: searchParams.get('role') || undefined,
-      limit: Number.parseInt(searchParams.get('limit') || '100', 10),
+      limit: parseLimit(searchParams.get('limit'), 100),
     });
 
     // Passport/Emirates ID/POA/bank-signatory data - the single most

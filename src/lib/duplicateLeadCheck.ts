@@ -1,6 +1,7 @@
 import { QueryTypes } from 'sequelize';
 import { sequelize } from './sequelize';
 import { logLeadRemark } from './leadRemarks';
+import { runOnce } from './runOnce';
 
 // Levenshtein edit distance (no external dependency needed for names this
 // short) - used to catch typo'd spellings SOUNDEX's phonetic matching can
@@ -37,6 +38,30 @@ function nameSimilarity(a: string, b: string): number {
 
 export function normalizePhone(phone: string | null | undefined): string {
   return String(phone || '').replace(/\D/g, '');
+}
+
+// SQL for the normalised phone/email of a lead row. Once migration
+// 20261207_performance_indexes.sql has added the indexed generated columns
+// (phone_normalized / email_normalized) those are used, so the lookup is an
+// index seek instead of a full table scan; until then the equivalent
+// expressions are used. Checked once per process.
+type NormalizedColumns = { phone: (alias: string) => string; email: (alias: string) => string };
+function getNormalizedColumns(): Promise<NormalizedColumns> {
+  return runOnce('duplicateLeadCheck.normalizedColumns', async () => {
+    const rows = await sequelize.query<{ Field: string }>(
+      "SHOW COLUMNS FROM crm_forum_leads WHERE Field IN ('phone_normalized', 'email_normalized')",
+      { type: QueryTypes.SELECT }
+    );
+    const present = new Set(rows.map((row) => row.Field));
+    return {
+      phone: present.has('phone_normalized')
+        ? (a) => `${a}phone_normalized`
+        : (a) => `REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(${a}phone,''), '+', ''), '-', ''), ' ', ''), '(', ''), ')', ''), '.', '')`,
+      email: present.has('email_normalized')
+        ? (a) => `${a}email_normalized`
+        : (a) => `LOWER(TRIM(COALESCE(${a}email,'')))`,
+    };
+  });
 }
 
 export interface DuplicateCheckResult {
@@ -77,15 +102,14 @@ export async function checkForDuplicate({
 
   const conditions: string[] = [];
   const replacements: Record<string, unknown> = {};
+  const normalizedColumns = await getNormalizedColumns();
 
   if (normalizedPhone) {
-    conditions.push(
-      `REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone,''), '+', ''), '-', ''), ' ', ''), '(', ''), ')', ''), '.', '') = :normalizedPhone`
-    );
+    conditions.push(`${normalizedColumns.phone('')} = :normalizedPhone`);
     replacements.normalizedPhone = normalizedPhone;
   }
   if (normalizedEmail) {
-    conditions.push('LOWER(COALESCE(email,\'\')) = :normalizedEmail');
+    conditions.push(`${normalizedColumns.email('')} = :normalizedEmail`);
     replacements.normalizedEmail = normalizedEmail;
   }
 
@@ -115,15 +139,14 @@ export async function findExistingLead({
 
   const conditions: string[] = [];
   const replacements: Record<string, unknown> = {};
+  const normalizedColumns = await getNormalizedColumns();
 
   if (normalizedPhone) {
-    conditions.push(
-      `REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(l.phone,''), '+', ''), '-', ''), ' ', ''), '(', ''), ')', ''), '.', '') = :normalizedPhone`
-    );
+    conditions.push(`${normalizedColumns.phone('l.')} = :normalizedPhone`);
     replacements.normalizedPhone = normalizedPhone;
   }
   if (normalizedEmail) {
-    conditions.push('LOWER(COALESCE(l.email,\'\')) = :normalizedEmail');
+    conditions.push(`${normalizedColumns.email('l.')} = :normalizedEmail`);
     replacements.normalizedEmail = normalizedEmail;
   }
 

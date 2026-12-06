@@ -7,6 +7,7 @@ import { branchCurrencyError, resolveBranchCurrency } from '@/lib/branchCurrency
 import { notifyUser, notifyRole } from '@/lib/notify';
 import { getDiscountTier, canApproveDiscountTier, discountTierLabel } from '@/lib/discountApproval';
 import { getDiscountTierThresholds } from '@/lib/discountTierConfig';
+import { parseLimit } from '@/lib/pagination';
 
 function getAuthenticatedUser(request: NextRequest) {
   const authorization = request.headers.get('authorization');
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
     const discountType = searchParams.get('discountType');
     const search = searchParams.get('search')?.trim();
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.max(1, parseInt(searchParams.get('limit') || '20', 10));
+    const limit = parseLimit(searchParams.get('limit'), 20);
     const offset = (page - 1) * limit;
 
     // Conditions shared by the returned rows AND the summary breakdown below

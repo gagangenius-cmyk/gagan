@@ -3,6 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
+import { parseLimit } from '@/lib/pagination';
 
 let dbReady = false;
 async function ensureDB() {
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
   const dateTo   = searchParams.get('dateTo') || '';
   const leadId   = searchParams.get('leadId') || '';
   const page     = Math.max(1, parseInt(searchParams.get('page') || '1'));
-  const limit    = Math.min(100, parseInt(searchParams.get('limit') || '25'));
+  const limit    = Math.min(100, parseLimit(searchParams.get('limit'), 25));
   const offset   = (page - 1) * limit;
 
   const conditions: string[] = [];

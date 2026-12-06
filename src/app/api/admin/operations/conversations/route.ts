@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { parseLimit } from '@/lib/pagination';
 
 let dbReady = false;
 const ensureDB = async () => {
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search')?.trim() || '';
-    const limit = Math.min(Number.parseInt(searchParams.get('limit') || '100', 10) || 100, 500);
+    const limit = Math.min(parseLimit(searchParams.get('limit'), 100) || 100, 500);
 
     const conditions = [`s.stage = 'conversation'`, `s.module IN (:modules)`];
     const replacements: Record<string, unknown> = { modules: MODULES_WITH_CONVERSATIONS, limit };

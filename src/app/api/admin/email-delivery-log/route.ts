@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { listEmailDeliveryLog } from '@/lib/mailer';
+import { parseLimit } from '@/lib/pagination';
 
 // Failed/stuck outbound-email visibility - previously nothing tracked send
 // status at all (see src/lib/mailer.ts). Gated by the same permission the
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status');
     const entries = await listEmailDeliveryLog({
       status: status === 'sent' || status === 'failed' ? status : undefined,
-      limit: Number.parseInt(searchParams.get('limit') || '100', 10),
+      limit: parseLimit(searchParams.get('limit'), 100),
     });
     const failedCount = entries.filter((e) => e.status === 'failed').length;
     return NextResponse.json({ success: true, entries, summary: { total: entries.length, failed: failedCount } });

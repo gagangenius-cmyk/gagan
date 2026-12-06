@@ -5,6 +5,7 @@ import { sequelize } from '@/lib/sequelize';
 import { QueryTypes } from 'sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
+import { parseLimit } from '@/lib/pagination';
 
 export async function GET(request: NextRequest) {
   try {
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
     // existing callers (LeadManagement.tsx). Unscoped (admin-wide browse)
     // gets real server-side pagination instead of the entire table.
     const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.max(1, Number.parseInt(searchParams.get('limit') || '20', 10));
+    const limit = parseLimit(searchParams.get('limit'), 20);
 
     let whereClause: any = {};
     

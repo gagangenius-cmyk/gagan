@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PROService } from '@/services/pro-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 const docTypes = [
   'Trade License',
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
   if (isAuthError(auth)) return auth;
   try {
     const { searchParams } = new URL(request.url);
-    const documents = await PROService.listCompanyDocuments(Number.parseInt(searchParams.get('limit') || '100', 10));
+    const documents = await PROService.listCompanyDocuments(parseLimit(searchParams.get('limit'), 100));
 
     return NextResponse.json({ documents, docTypes, statuses });
   } catch (error) {

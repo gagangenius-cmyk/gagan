@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 const separationReasons = ['Resignation', 'Termination', 'Retirement', 'Death', 'Mutual'] as const;
 type SeparationReason = typeof separationReasons[number];
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const settlements = await HRService.listEOSBSettlements({
       employeeId: searchParams.get('employee_id') || undefined,
-      limit: Number.parseInt(searchParams.get('limit') || '100', 10),
+      limit: parseLimit(searchParams.get('limit'), 100),
     });
 
     return NextResponse.json({

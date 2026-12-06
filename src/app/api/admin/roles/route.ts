@@ -4,6 +4,7 @@ import { isCeo } from '@/lib/roleChecks';
 import { CrmRole } from '@/models/CrmRole';
 import type { CrmRoleAttributes } from '@/models/CrmRole';
 import { Op } from 'sequelize';
+import { parseLimit } from '@/lib/pagination';
 
 const serializeRole = (role: any) => {
   const data = role.get({ plain: true });
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const limit = parseLimit(searchParams.get('limit'), 10);
     const search = searchParams.get('search') || '';
     const status = searchParams.get('status') || '';
 

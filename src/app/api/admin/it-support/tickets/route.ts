@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ITSupportService, ITSupportCategories, ITSupportPriorities, type ITSupportCategory, type ITSupportPriority } from '@/services/it-support-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 const isCategory = (value: unknown): value is ITSupportCategory =>
   typeof value === 'string' && (ITSupportCategories as readonly string[]).includes(value);
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
       branchId: searchParams.get('branch_id') ? Number(searchParams.get('branch_id')) : undefined,
       search: searchParams.get('search') || undefined,
       mine: searchParams.get('mine') === '1',
-      limit: searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined,
+      limit: searchParams.get('limit') ? parseLimit(searchParams.get('limit'), 200) : undefined,
     });
     return NextResponse.json({ tickets });
   } catch (error) {

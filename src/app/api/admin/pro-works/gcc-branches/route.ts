@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PROService } from '@/services/pro-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 const countries = ['UAE', 'Saudi Arabia', 'Qatar', 'Bahrain', 'Kuwait', 'Oman'] as const;
 const statuses = ['Active', 'Inactive', 'Renewal Pending'] as const;
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
     const records = await PROService.listGccBranchDocuments({
       country: searchParams.get('country') || undefined,
       status: searchParams.get('status') || undefined,
-      limit: Number.parseInt(searchParams.get('limit') || '100', 10),
+      limit: parseLimit(searchParams.get('limit'), 100),
     });
 
     return NextResponse.json({ records, countries, statuses });

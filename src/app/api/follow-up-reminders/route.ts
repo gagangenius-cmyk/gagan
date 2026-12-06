@@ -6,6 +6,7 @@ import { sequelize } from '@/lib/sequelize';
 import { logLeadRemark } from '@/lib/leadRemarks';
 import { verifyToken } from '@/lib/auth';
 import { isCeo, isBranchManagerOrCeo } from '@/lib/roleChecks';
+import { parseLimit } from '@/lib/pagination';
 
 // crm_follow_up_reminders.completion_notes is a lazily-added column (no
 // migration framework in this project) — ensured here so a database that
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
     const endDate = searchParams.get('endDate');
     const search = searchParams.get('search')?.trim();
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.max(1, parseInt(searchParams.get('limit') || '20', 10));
+    const limit = parseLimit(searchParams.get('limit'), 20);
 
     const conditions: string[] = [];
     const replacements: Record<string, unknown> = {};

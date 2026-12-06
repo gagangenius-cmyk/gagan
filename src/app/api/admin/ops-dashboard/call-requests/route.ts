@@ -3,6 +3,7 @@ import { CrmCallRequest, CrmcForumLeads, CrmEmployee } from '@/models';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { connectDB } from '@/lib/sequelize';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 let dbReady = false;
 const ensureDB = async () => {
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   try {
     await ensureDB();
     const { searchParams } = new URL(request.url);
-    const limit = Math.min(Number.parseInt(searchParams.get('limit') || '25', 10) || 25, 200);
+    const limit = Math.min(parseLimit(searchParams.get('limit'), 25) || 25, 200);
     const branchId = searchParams.get('branch');
 
     const rows = await CrmCallRequest.findAll({

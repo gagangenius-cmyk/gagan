@@ -5,6 +5,7 @@ import { put } from '@vercel/blob';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
 import { sequelize } from '@/lib/sequelize';
+import { parseLimit } from '@/lib/pagination';
 
 async function assertOpportunityBranchWritable(auth: { branch?: string | number | null }, opportunityId: unknown): Promise<string | null> {
   const id = Number(opportunityId);
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
     // Unscoped (admin-wide browse) gets real server-side pagination instead
     // of the entire table.
     const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.max(1, Number.parseInt(searchParams.get('limit') || '20', 10));
+    const limit = parseLimit(searchParams.get('limit'), 20);
 
     let whereClause: any = {};
 

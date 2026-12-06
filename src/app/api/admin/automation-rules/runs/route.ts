@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { captureError } from '@/lib/errorTracking';
 import { AutomationRulesService } from '@/services/automation-rules-service';
+import { parseLimit } from '@/lib/pagination';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['automation.manage']);
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
     const limit = searchParams.get('limit');
     const runs = await AutomationRulesService.listRuns({
       ruleId: ruleId ? Number(ruleId) : undefined,
-      limit: limit ? Number(limit) : undefined,
+      limit: limit ? parseLimit(limit, 50) : undefined,
     });
     return NextResponse.json({ runs });
   } catch (error) {

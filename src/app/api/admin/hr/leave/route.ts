@@ -6,6 +6,7 @@ import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { getActiveLeaveTypeNames } from '@/lib/leaveTypes';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 const reviewStatuses = ['Approved', 'Rejected', 'Cancelled'] as const;
 
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
       employeeId,
       status: searchParams.get('status') || undefined,
       year,
-      limit: Number.parseInt(searchParams.get('limit') || '100', 10),
+      limit: parseLimit(searchParams.get('limit'), 100),
     });
     const balances = await HRService.getLeaveBalances(employeeId, year);
 

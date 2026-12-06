@@ -4,6 +4,7 @@ import { isCeo } from '@/lib/roleChecks';
 import { CrmSource, CrmSourceAttributes } from '@/models';
 import { Op } from 'sequelize';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['marketing.manage']);
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
     
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const limit = parseLimit(searchParams.get('limit'), 10);
     const search = searchParams.get('search') || '';
     const status = searchParams.get('status') || '';
 

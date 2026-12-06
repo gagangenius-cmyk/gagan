@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PROService } from '@/services/pro-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 const categories = ['Health', 'Vehicle', 'Office', 'Workmen Compensation', 'Other'] as const;
 const statuses = ['Active', 'Expiring', 'Expired', 'Cancelled'] as const;
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const records = await PROService.listInsuranceRecords({
       status: searchParams.get('status') || undefined,
-      limit: Number.parseInt(searchParams.get('limit') || '100', 10),
+      limit: parseLimit(searchParams.get('limit'), 100),
     });
 
     return NextResponse.json({ records, categories, statuses });

@@ -4,6 +4,7 @@ import { CrmcOpportunityPayments } from '@/models';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
+import { parseLimit } from '@/lib/pagination';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request);
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
     // keeps returning every matching row as a plain array unchanged, for
     // every existing opportunityId-scoped caller (receipt page, wizard).
     const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.max(1, Number.parseInt(searchParams.get('limit') || '20', 10));
+    const limit = parseLimit(searchParams.get('limit'), 20);
     const search = searchParams.get('search')?.trim();
 
     let whereClause: any = {};

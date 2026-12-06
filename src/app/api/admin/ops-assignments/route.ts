@@ -5,6 +5,7 @@ import { connectDB } from '@/lib/sequelize';
 import { Op, type WhereOptions } from 'sequelize';
 import type { CrmOpsAssignmentAttributes } from '@/models';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 let dbReady = false;
 const ensureDB = async () => {
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
     const type = searchParams.get('type') || '';
     const status = searchParams.get('status') || '';
     const scope = searchParams.get('scope') || 'mine'; // 'mine' | 'assignedByMe' | 'all'
-    const limit = Math.min(Number.parseInt(searchParams.get('limit') || '100', 10) || 100, 500);
+    const limit = Math.min(parseLimit(searchParams.get('limit'), 100) || 100, 500);
 
     const filters: WhereOptions<CrmOpsAssignmentAttributes>[] = [];
     if (ASSIGNMENT_TYPES.includes(type)) filters.push({ type: type as CrmOpsAssignmentAttributes['type'] });

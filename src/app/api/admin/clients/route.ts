@@ -5,6 +5,7 @@ import { createCrudHandlers } from '@/lib/apiCrud';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
+import { parseLimit } from '@/lib/pagination';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -66,7 +67,7 @@ export async function GET(request: NextRequest) {
   try {
     await ensureDB();
     const { searchParams } = new URL(request.url);
-    const limit = Math.min(Number.parseInt(searchParams.get('limit') || '200', 10), 500);
+    const limit = Math.min(parseLimit(searchParams.get('limit'), 200), 500);
     const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10));
     const offset = (page - 1) * limit;
     const search = searchParams.get('search') || '';

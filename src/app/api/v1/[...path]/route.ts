@@ -9,6 +9,7 @@ import { RenewalReminderService } from '@/services/renewal-reminder-service';
 import { UAEComplianceService } from '@/services/uae-compliance-service';
 import { ImplementationRoadmapService } from '@/services/implementation-roadmap-service';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 type RouteContext = { params: Promise<{ path?: string[] }> };
 type HRLeaveType = 'Annual Leave' | 'Sick Leave' | 'Maternity Leave' | 'Paternity Leave' | 'Hajj Leave' | 'Bereavement Leave' | 'Unpaid Leave' | 'Compensatory Leave';
@@ -149,7 +150,7 @@ async function handleGet({ user, path, searchParams }: HandlerContext) {
   if (joined === 'hr/employees') {
     requirePermission(user, ['hr.view']);
     const employees = await HRService.listEmployees({
-      limit: Number.parseInt(searchParams.get('limit') || '100', 10),
+      limit: parseLimit(searchParams.get('limit'), 100),
       page: Number.parseInt(searchParams.get('page') || '1', 10),
       search: searchParams.get('search') || undefined,
       department: searchParams.get('department') || undefined,
@@ -177,7 +178,7 @@ async function handleGet({ user, path, searchParams }: HandlerContext) {
       dateTo: searchParams.get('date_to') || undefined,
       status: searchParams.get('status') || undefined,
       source: searchParams.get('source') || undefined,
-      limit: Number.parseInt(searchParams.get('limit') || '100', 10),
+      limit: parseLimit(searchParams.get('limit'), 100),
     });
     return ok({ records });
   }
@@ -209,7 +210,7 @@ async function handleGet({ user, path, searchParams }: HandlerContext) {
     const requests = await HRService.listLeaveManagementRequests({
       employeeId: resolveSelfEmployeeId(user, searchParams.get('employee_id') || undefined, ['hr.view']),
       status: searchParams.get('status') || undefined,
-      limit: Number.parseInt(searchParams.get('limit') || '100', 10),
+      limit: parseLimit(searchParams.get('limit'), 100),
     });
     return ok({ requests });
   }
@@ -222,7 +223,7 @@ async function handleGet({ user, path, searchParams }: HandlerContext) {
 
   if (joined === 'hr/payroll') {
     requirePermission(user, ['hr.payroll']);
-    const payslips = await HRService.listPayslips({ limit: Number.parseInt(searchParams.get('limit') || '100', 10) });
+    const payslips = await HRService.listPayslips({ limit: parseLimit(searchParams.get('limit'), 100) });
     return ok({ payrollRuns: payslips });
   }
 
@@ -257,17 +258,17 @@ async function handleGet({ user, path, searchParams }: HandlerContext) {
 
   if (joined === 'pro/documents') {
     requirePermission(user, ['pro.view']);
-    return ok({ documents: await PROService.listCompanyDocuments(Number.parseInt(searchParams.get('limit') || '100', 10)) });
+    return ok({ documents: await PROService.listCompanyDocuments(parseLimit(searchParams.get('limit'), 100)) });
   }
 
   if (joined === 'pro/employees') {
     requirePermission(user, ['pro.view']);
-    return ok({ records: await PROService.listEmployeeImmigrationRecords({ limit: Number.parseInt(searchParams.get('limit') || '100', 10) }) });
+    return ok({ records: await PROService.listEmployeeImmigrationRecords({ limit: parseLimit(searchParams.get('limit'), 100) }) });
   }
 
   if (joined === 'pro/wps') {
     requirePermission(user, ['pro.wps.view', 'pro.view']);
-    return ok({ records: await PROService.listWpsRecords({ status: searchParams.get('status') || undefined, limit: Number.parseInt(searchParams.get('limit') || '100', 10) }) });
+    return ok({ records: await PROService.listWpsRecords({ status: searchParams.get('status') || undefined, limit: parseLimit(searchParams.get('limit'), 100) }) });
   }
 
   if (joined === 'pro/renewals/dashboard') {
@@ -291,17 +292,17 @@ async function handleGet({ user, path, searchParams }: HandlerContext) {
 
   if (joined === 'pro/insurance') {
     requirePermission(user, ['pro.view', 'hr.view']);
-    return ok({ records: await PROService.listInsuranceRecords({ status: searchParams.get('status') || undefined, limit: Number.parseInt(searchParams.get('limit') || '100', 10) }) });
+    return ok({ records: await PROService.listInsuranceRecords({ status: searchParams.get('status') || undefined, limit: parseLimit(searchParams.get('limit'), 100) }) });
   }
 
   if (joined === 'pro/branches') {
     requirePermission(user, ['pro.view']);
-    return ok({ records: await PROService.listGccBranchDocuments({ limit: Number.parseInt(searchParams.get('limit') || '100', 10) }) });
+    return ok({ records: await PROService.listGccBranchDocuments({ limit: parseLimit(searchParams.get('limit'), 100) }) });
   }
 
   if (joined === 'pro/owners') {
     requirePermission(user, ['pro.owners.restricted', 'admin.access']);
-    return ok({ records: await PROService.listOwnerDocuments({ role: searchParams.get('role') || undefined, limit: Number.parseInt(searchParams.get('limit') || '100', 10) }) });
+    return ok({ records: await PROService.listOwnerDocuments({ role: searchParams.get('role') || undefined, limit: parseLimit(searchParams.get('limit'), 100) }) });
   }
 
   return notFound();

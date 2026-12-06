@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { parseLimit } from '@/lib/pagination';
 
 let dbReady = false;
 async function ensureDB() {
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const page   = Math.max(1, parseInt(searchParams.get('page') || '1'));
-  const limit  = Math.min(100, parseInt(searchParams.get('limit') || '20'));
+  const limit  = Math.min(100, parseLimit(searchParams.get('limit'), 20));
   const offset = (page - 1) * limit;
   const search = (searchParams.get('search') || '').trim();
 

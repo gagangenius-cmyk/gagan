@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 const breakTypes = ['Lunch Break', 'Prayer Break', 'Short Break'] as const;
 type BreakType = typeof breakTypes[number];
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
   try {
     const employeeId = String(auth.id);
     const { searchParams } = new URL(request.url);
-    const limit = Number.parseInt(searchParams.get('limit') || '14', 10);
+    const limit = parseLimit(searchParams.get('limit'), 14);
     const today = await HRService.getMyTodayAttendance(employeeId);
     const history = await HRService.listMyAttendanceHistory(employeeId, limit);
 

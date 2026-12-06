@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Op } from 'sequelize';
 import { models } from '@/models';
+import { parseLimit } from '@/lib/pagination';
 
 export async function POST(request: NextRequest) {
   try {
@@ -245,7 +246,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const limit = parseLimit(searchParams.get('limit'), 10);
     const search = searchParams.get('search') || '';
     const status = searchParams.get('status');
     const priority = searchParams.get('priority');

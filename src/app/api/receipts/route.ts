@@ -11,6 +11,7 @@ import { getAdminFeeAmount } from '@/lib/receiptTemplate';
 import { ensurePayHistoryAdminFeeColumns } from '@/lib/ensurePayHistoryAdminFeeColumns';
 import { ensureClientActualNameColumn } from '@/lib/ensureClientActualNameColumn';
 import { safeErrorMessage } from '@/lib/apiError';
+import { parseLimit } from '@/lib/pagination';
 
 let payHistoryProofColumnReady: Promise<void> | null = null;
 const ensurePayHistoryProofColumn = async () => {
@@ -542,7 +543,7 @@ export async function GET(request: NextRequest) {
     // Unscoped (admin-wide browse) gets real server-side pagination instead
     // of the entire table.
     const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.max(1, Number.parseInt(searchParams.get('limit') || '20', 10));
+    const limit = parseLimit(searchParams.get('limit'), 20);
 
     let whereClause: any = {};
 

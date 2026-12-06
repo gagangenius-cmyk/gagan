@@ -5,6 +5,7 @@ import { Op, QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { captureError } from '@/lib/errorTracking';
+import { parseLimit } from '@/lib/pagination';
 
 export async function GET(request: NextRequest) {
   // This is a personal notification feed - always the caller's own, never
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
     const type = searchParams.get('type');
     const isRead = searchParams.get('isRead');
     const priority = searchParams.get('priority');
-    const limit = searchParams.get('limit') || '50';
+    const limit = parseLimit(searchParams.get('limit'), 50, 200);
     const userId = String(auth.id);
 
     await createThirtyMinuteReminderNotifications(Number(userId));

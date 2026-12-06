@@ -27,7 +27,9 @@ RUN npm run build
 # ── runtime ───────────────────────────────────────────────────────────────────
 FROM base AS runner
 WORKDIR /app
+# The app writes JS Dates and MySQL computes NOW(); both must be UTC.
 ENV NODE_ENV=production \
+    TZ=UTC \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 

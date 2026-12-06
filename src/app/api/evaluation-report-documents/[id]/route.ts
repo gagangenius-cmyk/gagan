@@ -10,7 +10,7 @@ import { isFinanceOrAccounts } from '@/lib/roleChecks';
 // which auto-generates an agreement on verify. There is no opportunity in
 // this flow for that kind of side effect to even attach to.
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const auth = requireAuth(request, ['finance.view', 'finance.manage', 'documents.create']);
+  const auth = requireAuth(request, ['finance.manage', 'documents.create']);
   if (isAuthError(auth)) return auth;
 
   if (!isFinanceOrAccounts(auth)) {

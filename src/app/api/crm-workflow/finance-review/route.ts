@@ -5,7 +5,7 @@ import { safeErrorMessage } from '@/lib/apiError';
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = requireAuth(request, ['finance.view', 'finance.manage']);
+    const auth = requireAuth(request, ['finance.manage']);
     if (isAuthError(auth)) return auth;
 
     const body = await request.json();

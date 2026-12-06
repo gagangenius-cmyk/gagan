@@ -8,7 +8,7 @@ import { CACHE_TAGS, invalidateReportCaches } from '@/lib/reportCache';
 import { safeErrorMessage } from '@/lib/apiError';
 
 export async function POST(request: NextRequest) {
-  const auth = requireAuth(request, ['payments.view', 'payments.create', 'finance.view', 'finance.manage']);
+  const auth = requireAuth(request, ['payments.create', 'finance.manage']);
   if (isAuthError(auth)) return auth;
   try {
     const body = await request.json();

@@ -244,7 +244,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = requireAuth(request, ['payments.view', 'payments.create', 'finance.view', 'finance.manage']);
+  const auth = requireAuth(request, ['payments.create', 'payments.update', 'finance.manage']);
   if (isAuthError(auth)) return auth;
   try {
     const body = await request.json();

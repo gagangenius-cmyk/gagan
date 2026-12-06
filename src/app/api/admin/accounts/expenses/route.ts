@@ -86,7 +86,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = requireAuth(request, ['finance.view', 'finance.manage']);
+  const auth = requireAuth(request, ['finance.manage']);
   if (isAuthError(auth)) return auth;
   try {
     await ensureDB();
@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const auth = requireAuth(request, ['finance.view', 'finance.manage']);
+  const auth = requireAuth(request, ['finance.manage']);
   if (isAuthError(auth)) return auth;
   try {
     const body = await request.json();

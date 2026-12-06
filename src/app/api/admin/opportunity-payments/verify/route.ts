@@ -17,7 +17,7 @@ export async function PUT(request: NextRequest) {
     // opportunity can be marked won. It previously computed currentUser via
     // verifyToken() but never checked the result, so an unauthenticated
     // caller could verify any payment and forge that approval outright.
-    const auth = requireAuth(request, ['finance.view', 'finance.manage', 'payments.view']);
+    const auth = requireAuth(request, ['finance.manage']);
     if (isAuthError(auth)) return auth;
     const currentUser = auth;
 

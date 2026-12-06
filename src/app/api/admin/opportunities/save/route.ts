@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sequelize } from '@/lib/sequelize';
 import { QueryTypes } from 'sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { checkLeadRecordAccess } from '@/lib/branchScopeGuard';
 import { resolveBranchCurrency } from '@/lib/branchCurrency';
 import { formatDocumentNumber } from '@/lib/documentNumbering';
 import { isFinanceAndComplianceApproved, APPROVAL_REQUIRED_ERROR } from '@/lib/opportunityApprovalGate';
@@ -38,11 +39,13 @@ export async function POST(request: NextRequest) {
     if (!leadResult) {
       return NextResponse.json({ message: 'Lead not found' }, { status: 404 });
     }
+    const denied = await checkLeadRecordAccess(auth, Number(leadId));
+    if (denied) return denied;
 
     const lead = leadResult as any;
 
     if (completeFlow && stage === 'retained') {
-      return await handleCompleteFlow(leadId, data, lead);
+      return await handleCompleteFlow(leadId, data, lead, auth.id);
     }
 
     const updateData: Record<string, unknown> = {
@@ -164,7 +167,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function handleCompleteFlow(leadId: number, data: any, lead: any) {
+async function handleCompleteFlow(leadId: number, data: any, lead: any, actorId: number) {
   const t = await sequelize.transaction();
   try {
     // Create opportunity record
@@ -187,7 +190,7 @@ async function handleCompleteFlow(leadId: number, data: any, lead: any) {
           'qualified',
           data.priority || 'Medium',
           lead.assignTo,
-          data.createdBy || lead.assignTo,
+          actorId || lead.assignTo,
           'lead_conversion',
           new Date(),
           lead.market_source,
@@ -225,7 +228,7 @@ async function handleCompleteFlow(leadId: number, data: any, lead: any) {
           'Initial payment for opportunity',
           data.paidAmount || 0,
           (data.totalAmount || lead.payTotal || 0) - (data.paidAmount || 0),
-          data.createdBy || lead.assignTo,
+          actorId || lead.assignTo,
           data.notes || '',
           new Date(),
           new Date(),
@@ -270,8 +273,8 @@ async function handleCompleteFlow(leadId: number, data: any, lead: any) {
           lead.mobile || lead.phone,
           data.companyName || '',
           data.companyAddress || lead.address || '',
-          data.createdBy || lead.assignTo,
-          data.createdBy || lead.assignTo,
+          actorId || lead.assignTo,
+          actorId || lead.assignTo,
           new Date(),
           new Date(),
           new Date(),

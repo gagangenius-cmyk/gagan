@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
       overtime_hours: Number(body.overtime_hours || 0),
       source: body.source as 'Manual' | 'Biometric' | 'Import',
       notes: body.notes ? String(body.notes) : null,
-      approved_by: body.approved_by ? String(body.approved_by) : null,
+      approved_by: body.approved_by ? String(auth.id) : null,
     });
 
     return NextResponse.json(created, { status: 201 });
@@ -169,7 +169,7 @@ export async function PUT(request: NextRequest) {
       overtime_hours: body.overtime_hours === undefined ? undefined : Number(body.overtime_hours || 0),
       source: body.source as 'Manual' | 'Biometric' | 'Import' | undefined,
       notes: body.notes ? String(body.notes) : null,
-      approved_by: body.approved_by ? String(body.approved_by) : null,
+      approved_by: body.approved_by ? String(auth.id) : null,
     });
 
     return NextResponse.json(updated);

@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
         body.previousStatus,
         body.newStatus,
         new Date(),
-        body.createdBy,
+        auth.id,
         new Date(),
         new Date()
       ]

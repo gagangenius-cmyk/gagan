@@ -6,6 +6,9 @@ import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
 import { runOnce } from '@/lib/runOnce';
 import { safeErrorMessage } from '@/lib/apiError';
+import { checkLeadRecordAccess } from '@/lib/branchScopeGuard';
+
+const REVIEW_STATUSES = new Set(['approved', 'rejected', 'under_review']);
 
 const ensureTable = async () => runOnce('api.complianceApprovals.ensureTable', async () => {
   await sequelize.query(`
@@ -156,6 +159,8 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    const denied = await checkLeadRecordAccess(auth, Number(body.leadId));
+    if (denied) return denied;
 
     // Duplicate-submission guard: the frontend already guards this well
     // (submittingCompliance state + status checks), but that's not airtight
@@ -185,8 +190,8 @@ export async function POST(request: NextRequest) {
         body.signedAgreementUrl,
         body.clientSignature || null,
         body.signatureDate || null,
-        body.status || 'pending',
-        body.submittedBy || null,
+        'pending', // a submission always starts pending; only a reviewer moves it on
+        auth.id,
         now,
         now,
         now
@@ -207,7 +212,7 @@ export async function POST(request: NextRequest) {
         replacements: [
           body.leadId,
           body.opportunityId || null,
-          body.submittedBy || null,
+          auth.id,
           conversationSummary,
           body.clientCommitments || null,
           body.nextAction || null,
@@ -272,7 +277,10 @@ export async function PUT(request: NextRequest) {
     // (see the POST handler's notifyRole comment above) — Branch Manager and CEO
     // are the documented fallback reviewers, so approve/reject is gated
     // server-side to BM/CEO rather than trusting the client-supplied reviewerRole field.
-    if (['approved', 'rejected'].includes(body.status) && !isComplianceReviewer(auth)) {
+    if (!REVIEW_STATUSES.has(body.status)) {
+      return NextResponse.json({ success: false, error: 'Invalid review status' }, { status: 400 });
+    }
+    if (!isComplianceReviewer(auth)) {
       return NextResponse.json(
         { success: false, error: 'Only the branch manager, compliance manager, or CEO can approve or reject the signed agreement' },
         { status: 403 }
@@ -311,10 +319,11 @@ export async function PUT(request: NextRequest) {
     `, {
       replacements: [
         body.status,
-        body.reviewedBy || null,
-        body.reviewerRole || null,
+        // Recorded from the session, not the request body.
+        auth.name || String(auth.id),
+        auth.roleName || null,
         body.reviewNotes || null,
-        body.reviewedAt ? new Date(body.reviewedAt) : now,
+        now,
         now,
         id
       ]

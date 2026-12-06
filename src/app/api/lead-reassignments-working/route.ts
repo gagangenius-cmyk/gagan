@@ -185,7 +185,7 @@ export async function POST(request: NextRequest) {
         body.previousStatus,
         body.newStatus,
         new Date(),
-        body.createdBy
+        auth.id
       ]
     });
 
@@ -336,7 +336,7 @@ export async function PUT(request: NextRequest) {
           updatedAt = NOW()
       WHERE id = ?
     `, {
-      replacements: [nextStatus || null, body.approvedBy || null, nextStatus || null, body.notes || null, id]
+      replacements: [nextStatus || null, nextStatus ? auth.id : null, nextStatus || null, body.notes || null, id]
     });
 
     // If approved, update lead assignment

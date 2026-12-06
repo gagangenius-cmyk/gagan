@@ -8,6 +8,7 @@ import { useSortableData } from '@/components/ui/sortable-th';
 import { RecordCard, RecordList, SortButtonRow } from '@/components/shared/ResponsiveRecordList';
 import { useDebounce } from '@/hooks/useDebounce';
 import { escapeHtml } from '@/lib/html';
+import { useLeadFilterOptions } from '@/hooks/useLookups';
 
 interface FilterOption {
   value: string;
@@ -26,7 +27,8 @@ export default function InvoicesManagement() {
   const [showModal, setShowModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [isAddingInvoice, setIsAddingInvoice] = useState(false);
-  const [purposeOptions, setPurposeOptions] = useState<FilterOption[]>([]);
+  const { data: filterOptions } = useLeadFilterOptions();
+  const purposeOptions: FilterOption[] = filterOptions?.services ?? [];
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const debouncedSearchTerm = useDebounce(searchTerm, 350);
   const [newInvoice, setNewInvoice] = useState({
@@ -47,10 +49,6 @@ export default function InvoicesManagement() {
     Counsilor: 1,
     created_by: 1,
   });
-
-  useEffect(() => {
-    fetchPurposeOptions();
-  }, []);
 
   useEffect(() => {
     fetchInvoices();
@@ -97,18 +95,6 @@ export default function InvoicesManagement() {
       setInvoices([]);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const fetchPurposeOptions = async () => {
-    try {
-      const response = await fetch('/api/lead-filter-options');
-      if (!response.ok) return;
-      const data = await response.json();
-      setPurposeOptions(data.services || []);
-    } catch (error) {
-      console.error('Failed to load purpose options:', error);
-      setPurposeOptions([]);
     }
   };
 

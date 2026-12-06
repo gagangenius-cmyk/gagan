@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSortableData } from '@/components/ui/sortable-th';
 import { RecordCard, RecordList, SortButtonRow } from '@/components/shared/ResponsiveRecordList';
 import { SearchableSelect } from '@/components/ui/searchable-select';
@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { isCeo, isFinanceOrAccounts } from '@/lib/roleChecks';
 import { uploadFileToBlob } from '@/lib/uploadToBlob';
 import { Receipt, CheckCircle, RotateCcw, Trash2 } from 'lucide-react';
+import { useLeadFilterOptions } from '@/hooks/useLookups';
 
 interface ExpenseRow {
   id: number; date: string; particular: string; amount: number; vat: number; total: number;
@@ -40,7 +41,8 @@ export default function ExpensesPage() {
     },
   );
   const [coaAccounts, setCoaAccounts] = useState<CoaAccount[]>([]);
-  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const { data: filterOptions } = useLeadFilterOptions();
+  const branches = useMemo<BranchOption[]>(() => (filterOptions?.branches ?? []).map((b) => ({ id: Number(b.value), name: b.label })), [filterOptions]);
   const [filters, setFilters] = useState(emptyFilters);
   const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -54,10 +56,6 @@ export default function ExpensesPage() {
   const [amountCurrency, setAmountCurrency] = useState('AED');
 
   useEffect(() => {
-    fetch('/api/lead-filter-options')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => { if (json?.branches) setBranches(json.branches.map((b: any) => ({ id: Number(b.value), name: b.label }))); })
-      .catch(() => {});
     fetch('/api/admin/accounts/coa')
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => { if (json?.data) setCoaAccounts(json.data.filter((a: CoaAccount) => a.status === 1)); })

@@ -9,6 +9,8 @@ import BulkActionBar from '@/components/admin/BulkActionBar';
 import { useAuth } from '@/contexts/AuthContext';
 import { isCeo } from '@/lib/roleChecks';
 import { Eye, Pencil, Globe2, Trash2 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidateLookups } from '@/hooks/useLookups';
 
 interface Service {
   id: number;
@@ -38,6 +40,7 @@ interface LookupData {
 const emptyForm = { name: '', flag: '', slogan_logo: '', status: 1 };
 
 export default function ProgramsManagement() {
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const canDelete = isCeo(user as any);
   const [services, setServices] = useState<Service[]>([]);
@@ -96,6 +99,9 @@ export default function ProgramsManagement() {
   }, []);
 
   const fetchServices = async () => {
+    // This page edits data behind cached dropdowns elsewhere (src/hooks/useLookups.ts);
+    // it reloads after every change, so mark those caches stale here.
+    void invalidateLookups(queryClient);
     try {
       setLoading(true);
       const params = new URLSearchParams({

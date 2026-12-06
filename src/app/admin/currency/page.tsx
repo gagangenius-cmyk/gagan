@@ -10,10 +10,13 @@ import BulkActionBar from '@/components/admin/BulkActionBar';
 import { useAuth } from '@/contexts/AuthContext';
 import { isCeo } from '@/lib/roleChecks';
 import { Eye, Pencil, Trash2, Coins } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidateLookups } from '@/hooks/useLookups';
 
 const emptyForm = { country: '', currency_code: '', rate: 1, status: 1 };
 
 export default function CurrencyPage() {
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const canDelete = isCeo(user as any);
   const [currencies, setCurrencies] = useState<CrmCurrencyAttributes[]>([]);
@@ -44,6 +47,9 @@ export default function CurrencyPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
 
   const fetchCurrencies = async () => {
+    // This page edits data behind cached dropdowns elsewhere (src/hooks/useLookups.ts);
+    // it reloads after every change, so mark those caches stale here.
+    void invalidateLookups(queryClient);
     try {
       setLoading(true);
       const params = new URLSearchParams({

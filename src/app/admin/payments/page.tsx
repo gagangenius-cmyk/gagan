@@ -11,6 +11,7 @@ import { isBranchManagerOrCeo } from '@/lib/roleChecks';
 import { AddThirdPartyPaymentDrawer } from '@/components/Payments/AddThirdPartyPaymentDrawer';
 import { EditOpportunityPaymentDrawer, type EditablePayment } from '@/components/Payments/EditOpportunityPaymentDrawer';
 import { EditThirdPartyPaymentDrawer, type EditableThirdPartyPayment } from '@/components/Payments/EditThirdPartyPaymentDrawer';
+import { useLeadFilterOptions } from '@/hooks/useLookups';
 
 interface ThirdPartyPayment {
   id: number;
@@ -100,16 +101,13 @@ export default function PaymentsManagement() {
   const [selectedPayment, setSelectedPayment] = useState<ThirdPartyPayment | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [activeTab, setActiveTab] = useState<'opportunity' | 'thirdparty' | 'fees'>('opportunity');
-  const [serviceOptions, setServiceOptions] = useState<FilterOption[]>([]);
+  const { data: filterOptions } = useLeadFilterOptions();
+  const serviceOptions: FilterOption[] = filterOptions?.services ?? [];
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const debouncedSearchTerm = useDebounce(searchTerm, 350);
   const [showThirdPartyDrawer, setShowThirdPartyDrawer] = useState(false);
   const [editingOppPayment, setEditingOppPayment] = useState<OpportunityPayment | null>(null);
   const [editingThirdPartyPayment, setEditingThirdPartyPayment] = useState<ThirdPartyPayment | null>(null);
-
-  useEffect(() => {
-    fetchServiceOptions();
-  }, []);
 
   useEffect(() => {
     fetchPayments();
@@ -194,18 +192,6 @@ export default function PaymentsManagement() {
       setError(error instanceof Error ? error.message : 'Failed to load payments');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const fetchServiceOptions = async () => {
-    try {
-      const response = await fetch('/api/lead-filter-options');
-      if (!response.ok) return;
-      const data = await response.json();
-      setServiceOptions(data.services || []);
-    } catch (error) {
-      console.error('Failed to load service options:', error);
-      setServiceOptions([]);
     }
   };
 

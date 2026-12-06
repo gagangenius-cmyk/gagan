@@ -21,6 +21,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { isBranchManagerOrCeo, isCeo, isFoe, isFoeOrBranchManagerOrCeo, isCounsellor } from '@/lib/roleChecks';
 import { BANK_PAYMENT_OPTIONS, CARD_PAYMENT_OPTIONS } from '@/lib/paymentOptions';
 import { getLeadBranchDetails, printReceipt as printReceiptDocument } from '@/lib/receiptTemplate';
+import { useLeadFilterOptions, EMPTY_LEAD_FILTER_OPTIONS } from '@/hooks/useLookups';
 
 interface LeadManagementProps {
   onLeadSelect?: (lead: Lead) => void;
@@ -179,16 +180,8 @@ export default function LeadManagement({ onLeadSelect, onConvertToOpportunity, s
     dateTo: '',
     assignTo: ''
   });
-  const [filterOptions, setFilterOptions] = useState<LeadFilterOptions>({
-    statuses: [],
-    priorities: [],
-    branches: [],
-    regions: [],
-    countries: [],
-    services: [],
-    sources: [],
-    leadQualities: []
-  });
+  const { data: filterOptionsData } = useLeadFilterOptions();
+  const filterOptions: LeadFilterOptions = filterOptionsData ?? EMPTY_LEAD_FILTER_OPTIONS;
   const [pagination, setPagination] = useState<PaginationData>({
     page: 1,
     limit: 10,
@@ -581,30 +574,6 @@ export default function LeadManagement({ onLeadSelect, onConvertToOpportunity, s
     syncingScrollRef.current = 'table';
     topScrollRef.current.scrollLeft = tableScrollRef.current.scrollLeft;
   };
-
-  useEffect(() => {
-    const fetchFilterOptions = async () => {
-      try {
-        const response = await fetch('/api/lead-filter-options');
-        if (!response.ok) throw new Error('Failed to fetch lead filter options');
-        const data = await response.json();
-        setFilterOptions({
-          statuses: data.statuses || [],
-          priorities: data.priorities || [],
-          branches: data.branches || [],
-          regions: data.regions || [],
-          countries: data.countries || [],
-          services: data.services || [],
-          sources: data.sources || [],
-          leadQualities: data.leadQualities || []
-        });
-      } catch (error) {
-        console.error('Error fetching lead filter options:', error);
-      }
-    };
-
-    fetchFilterOptions();
-  }, []);
 
   const handleTabChange = (tab: LeadTab) => {
     setActiveTab(tab);

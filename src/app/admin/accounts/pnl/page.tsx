@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { RecordCard, RecordList } from '@/components/shared/ResponsiveRecordList';
 import { Receipt } from 'lucide-react';
+import { useLeadFilterOptions } from '@/hooks/useLookups';
 
 interface PnlSummary {
   grossRevenue: number; netRevenue: number; totalExpenses: number;
@@ -29,18 +30,12 @@ function currentMonthRange() {
 export default function PnlPage() {
   const [branchId, setBranchId] = useState('');
   const [range, setRange] = useState(currentMonthRange());
-  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const { data: filterOptions } = useLeadFilterOptions();
+  const branches = useMemo<BranchOption[]>(() => (filterOptions?.branches ?? []).map((b) => ({ id: Number(b.value), name: b.label })), [filterOptions]);
   const [summary, setSummary] = useState<PnlSummary | null>(null);
   const [expenseLines, setExpenseLines] = useState<ExpenseLine[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    fetch('/api/lead-filter-options')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => { if (json?.branches) setBranches(json.branches.map((b: any) => ({ id: Number(b.value), name: b.label }))); })
-      .catch(() => {});
-  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);

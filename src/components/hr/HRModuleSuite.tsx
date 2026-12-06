@@ -29,6 +29,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAdminLookup } from '@/hooks/useLookups';
 
 type ModuleKey =
   | 'employee-data-sheet'
@@ -478,9 +479,12 @@ export default function HRModuleSuite({ activeModule = 'employee-data-sheet' }: 
     employment_type: 'Full-time',
   };
   const [employeeForm, setEmployeeForm] = useState(emptyEmployeeForm);
-  const [roleOptions, setRoleOptions] = useState<{ id: number; name: string }[]>([]);
-  const [branchOptions, setBranchOptions] = useState<{ id: number; name: string }[]>([]);
-  const [regionOptions, setRegionOptions] = useState<{ id: number; name: string }[]>([]);
+  const rolesQuery = useAdminLookup<{ id: number; name: string; type?: string }>('roles');
+  const branchesQuery = useAdminLookup<{ id: number; branch: string }>('branches');
+  const regionsQuery = useAdminLookup<{ id: number; name: string }>('regions');
+  const roleOptions = useMemo(() => (rolesQuery.data ?? []).map((r) => ({ id: r.id, name: r.name, type: r.type ?? '' })), [rolesQuery.data]);
+  const branchOptions = useMemo(() => (branchesQuery.data ?? []).map((b) => ({ id: b.id, name: b.branch })), [branchesQuery.data]);
+  const regionOptions = useMemo(() => (regionsQuery.data ?? []).map((r) => ({ id: r.id, name: r.name })), [regionsQuery.data]);
   const [query, setQuery] = useState('');
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<number | null>(null);
   const [attendanceForm, setAttendanceForm] = useState({
@@ -599,27 +603,6 @@ export default function HRModuleSuite({ activeModule = 'employee-data-sheet' }: 
   useEffect(() => {
     if (currencyCode) setPayrollCurrency((current) => (current === 'AED' && currencyCode !== 'AED' ? currencyCode : current || currencyCode));
   }, [currencyCode]);
-
-  useEffect(() => {
-    const loadOptions = async () => {
-      try {
-        const [rolesResponse, branchesResponse, regionsResponse] = await Promise.all([
-          fetch('/api/admin/roles?limit=100&status=1'),
-          fetch('/api/admin/branches?limit=200&status=1'),
-          fetch('/api/admin/regions?limit=200&status=1'),
-        ]);
-        const rolesJson = rolesResponse.ok ? await rolesResponse.json() : null;
-        const branchesJson = branchesResponse.ok ? await branchesResponse.json() : null;
-        const regionsJson = regionsResponse.ok ? await regionsResponse.json() : null;
-        setRoleOptions((rolesJson?.data || []).map((r: any) => ({ id: r.id, name: r.name })));
-        setBranchOptions((branchesJson?.data || []).map((b: any) => ({ id: b.id, name: b.branch })));
-        setRegionOptions((regionsJson?.data || []).map((r: any) => ({ id: r.id, name: r.name })));
-      } catch (error) {
-        console.error('Failed to load roles/branches/regions:', error);
-      }
-    };
-    loadOptions();
-  }, []);
 
   useEffect(() => {
     const load = async () => {

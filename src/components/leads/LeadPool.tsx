@@ -5,6 +5,7 @@ import { useSortableData, SortableTh } from '@/components/ui/sortable-th';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useDebounce } from '@/hooks/useDebounce';
 import { getPusherClient, leadPoolChannelName, type LeadPoolEventPayload } from '@/lib/pusherClient';
+import { useLeadFilterOptions } from '@/hooks/useLookups';
 import {
   Users, Search, RefreshCw, ChevronLeft, ChevronRight,
   ArrowRight, X, CheckSquare, Filter, UserCheck, Clock, Sparkles,
@@ -113,8 +114,9 @@ export default function LeadPool() {
   const [marketFilter, setMarket]       = useState('');
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [page, setPage]                 = useState(1);
-  const [serviceOptions, setServiceOptions] = useState<FilterOption[]>([]);
-  const [sourceOptions, setSourceOptions]   = useState<FilterOption[]>([]);
+  const { data: filterOptions } = useLeadFilterOptions();
+  const serviceOptions: FilterOption[] = filterOptions?.services ?? [];
+  const sourceOptions: FilterOption[] = filterOptions?.sources ?? [];
 
   // Selection
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -228,16 +230,7 @@ export default function LeadPool() {
   // Service/Market Source filter options - loaded from the real crm_service/
   // crm_source tables (their IDs don't line up with a small fixed 1-8 range,
   // so these can't be hardcoded without silently matching zero leads).
-  useEffect(() => {
-    fetch('/api/lead-filter-options')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (!json) return;
-        setServiceOptions(json.services || []);
-        setSourceOptions(json.sources || []);
-      })
-      .catch(() => {});
-  }, []);
+
 
   const handleSearchChange = (value: string) => {
     setSearch(value);

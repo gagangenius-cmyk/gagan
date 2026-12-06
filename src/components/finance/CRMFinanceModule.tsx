@@ -9,6 +9,7 @@ import {
 } from 'recharts';
 import { DollarSign, TrendingUp, TrendingDown, BarChart3, RefreshCw, AlertCircle, FileText, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLeadFilterOptions } from '@/hooks/useLookups';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -158,14 +159,8 @@ export default function CRMFinanceModule() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
-  const [branchOptions, setBranchOptions] = useState<{ value: string; label: string }[]>([]);
-
-  useEffect(() => {
-    fetch('/api/lead-filter-options')
-      .then(res => res.ok ? res.json() : null)
-      .then(json => { if (json?.branches) setBranchOptions(json.branches); })
-      .catch(() => {});
-  }, []);
+  const { data: filterOptions } = useLeadFilterOptions();
+  const branchOptions = filterOptions?.branches ?? [];
 
   const load = useCallback(async () => {
     setLoading(true);

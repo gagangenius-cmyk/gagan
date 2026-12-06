@@ -4,7 +4,7 @@ import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Drawer } from '@/components/ui/drawer';
 import { useSortableData } from '@/components/ui/sortable-th';
 import { RecordCard, RecordList, SortButtonRow } from '@/components/shared/ResponsiveRecordList';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { CrmEmployeeAttributes } from '@/models';
 import { useBulkSelection } from '@/hooks/useBulkSelection';
 import BulkActionBar from '@/components/admin/BulkActionBar';
@@ -12,6 +12,7 @@ import EmployeeDocumentsPanel from '@/components/admin/EmployeeDocumentsPanel';
 import { useAuth } from '@/contexts/AuthContext';
 import { isCeo } from '@/lib/roleChecks';
 import { Eye, Pencil, Trash2, Building2, Loader2 } from 'lucide-react';
+import { useAdminLookup } from '@/hooks/useLookups';
 
 type EmployeeRow = CrmEmployeeAttributes & {
   roleName?: string | null;
@@ -34,9 +35,12 @@ export default function EmployeesManagement() {
   const { user } = useAuth();
   const canDelete = isCeo(user as any);
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
-  const [roles, setRoles] = useState<RoleOption[]>([]);
-  const [branches, setBranches] = useState<BranchOption[]>([]);
-  const [regions, setRegions] = useState<RegionOption[]>([]);
+  const rolesQuery = useAdminLookup<{ id: number; name: string; type?: string }>('roles');
+  const branchesQuery = useAdminLookup<{ id: number; branch: string }>('branches');
+  const regionsQuery = useAdminLookup<{ id: number; name: string }>('regions');
+  const roles = useMemo(() => (rolesQuery.data ?? []).map((r) => ({ id: r.id, name: r.name, type: r.type ?? '' })), [rolesQuery.data]);
+  const branches = useMemo(() => (branchesQuery.data ?? []).map((b) => ({ id: b.id, name: b.branch })), [branchesQuery.data]);
+  const regions = useMemo(() => (regionsQuery.data ?? []).map((r) => ({ id: r.id, name: r.name })), [regionsQuery.data]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeRow | null>(null);
@@ -71,48 +75,6 @@ export default function EmployeesManagement() {
   useEffect(() => {
     fetchEmployees();
   }, [pagination.page, pagination.limit, filters.department, filters.status]);
-
-  useEffect(() => {
-    fetchRoles();
-    fetchBranches();
-    fetchRegions();
-  }, []);
-
-  const fetchRoles = async () => {
-    try {
-      const response = await fetch('/api/admin/roles?limit=100&status=1');
-      const result = await response.json();
-      if (response.ok) {
-        setRoles((result.data || []).map((r: any) => ({ id: r.id, name: r.name, type: r.type })));
-      }
-    } catch (error) {
-      console.error('Error fetching roles:', error);
-    }
-  };
-
-  const fetchBranches = async () => {
-    try {
-      const response = await fetch('/api/admin/branches?limit=200&status=1');
-      const result = await response.json();
-      if (response.ok) {
-        setBranches((result.data || []).map((b: any) => ({ id: b.id, name: b.branch })));
-      }
-    } catch (error) {
-      console.error('Error fetching branches:', error);
-    }
-  };
-
-  const fetchRegions = async () => {
-    try {
-      const response = await fetch('/api/admin/regions?limit=200&status=1');
-      const result = await response.json();
-      if (response.ok) {
-        setRegions((result.data || []).map((r: any) => ({ id: r.id, name: r.name })));
-      }
-    } catch (error) {
-      console.error('Error fetching regions:', error);
-    }
-  };
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {

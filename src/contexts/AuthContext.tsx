@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface User {
   id: number;
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [currencyCode, setCurrencyCode] = useState('AED');
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const originalFetch = window.fetch.bind(window);
@@ -168,6 +170,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error('Logout API error:', error);
     } finally {
       // Clear local storage regardless of API result
+      // Drop every cached query so nothing from this session is shown to the next user.
+      queryClient.clear();
       setUser(null);
       setToken(null);
       localStorage.removeItem('user');

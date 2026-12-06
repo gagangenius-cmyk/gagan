@@ -134,7 +134,7 @@ export async function PUT(request: NextRequest) {
       const updated = await HRService.reviewLeaveByManager({
         leave_id: leaveId,
         manager_status: managerStatus,
-        manager_id: readString(body, 'manager_id') || null,
+        manager_id: String(auth.id), // the reviewer is the caller, never a body field
         manager_comment: readString(body, 'manager_comment') || null,
       });
 
@@ -146,7 +146,7 @@ export async function PUT(request: NextRequest) {
     const updated = await HRService.reviewLeave({
       leave_id: leaveId,
       status: body.status,
-      reviewed_by: readString(body, 'reviewed_by') || null,
+      reviewed_by: String(auth.id),
       review_notes: readString(body, 'review_notes') || null,
     });
 

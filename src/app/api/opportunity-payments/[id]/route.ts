@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
 import { del } from '@vercel/blob';
+import { deleteStoredFile, FILES_ROUTE_PREFIX } from '@/lib/storage';
 import { CrmcOpportunityPayments, CrmcOpportunityActivities } from '@/models';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
@@ -133,7 +134,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     // Delete the superseded file only after the new URL is safely saved —
     // never the other way around, or a failed save could leave the receipt
     // pointing at a proof file that's already gone.
-    if (proofReplaced && isOwnBlobUrl(oldReceiptUrl)) {
+    if (proofReplaced && typeof oldReceiptUrl === 'string' && oldReceiptUrl.startsWith(FILES_ROUTE_PREFIX)) {
+      try {
+        await deleteStoredFile(oldReceiptUrl);
+      } catch (fileError) {
+        console.error('Failed to delete superseded proof of payment file:', fileError);
+      }
+    } else if (proofReplaced && isOwnBlobUrl(oldReceiptUrl)) {
       try {
         await del(oldReceiptUrl);
       } catch (blobError) {

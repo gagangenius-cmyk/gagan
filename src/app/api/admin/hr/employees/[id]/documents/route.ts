@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { put } from '@vercel/blob';
+import { storeUpload } from '@/lib/storage';
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
@@ -74,8 +74,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: 'This document type was already uploaded a moment ago.' }, { status: 409 });
   }
 
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const blob = await put(`hr-employee-documents/${id}/${Date.now()}_${safeName}`, file, { access: 'public', addRandomSuffix: true });
+  const blob = await storeUpload(file, { prefix: `hr-employee-documents/${id.replace(/[^A-Za-z0-9-]/g, '')}`, fileName: file.name });
+  if (blob instanceof Response) return blob;
 
   const documentId = crypto.randomUUID();
   await sequelize.query(

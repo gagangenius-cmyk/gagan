@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { extname } from 'path';
-import crypto from 'crypto';
-import { put } from '@vercel/blob';
+import { storeUpload } from '@/lib/storage';
 import { sequelize } from '@/lib/sequelize';
 
 const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
@@ -33,14 +31,13 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     if (!allowedTypes.has(file.type) || file.size > 10 * 1024 * 1024) return NextResponse.json({ error: 'Use a PDF, JPEG, PNG, or WebP file up to 10 MB.' }, { status: 422 });
     const [items] = await sequelize.query('SELECT id FROM crm_client_upload_checklist_items WHERE id=? AND portal_id=?', { replacements: [itemId, record.id] });
     if (!(items as any[]).length) return NextResponse.json({ error: 'Checklist item not found.' }, { status: 404 });
-    const extension = extname(file.name).toLowerCase() || '.bin';
-    const filename = `${crypto.randomUUID()}${extension}`;
-    // Serverless functions (Vercel) have a read-only filesystem, so client
-    // uploads go to Vercel Blob rather than local disk — the returned
-    // blob.url is a permanent, publicly-fetchable HTTPS URL.
-    const blob = await put(`client-documents/${record.id}/${filename}`, file, {
-      access: 'public',
+    const blob = await storeUpload(file, {
+      prefix: `client-documents/${Number(record.id)}`,
+      fileName: file.name,
+      maxBytes: 10 * 1024 * 1024,
+      allowedMimes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'],
     });
+    if (blob instanceof Response) return blob as NextResponse;
     await sequelize.query('UPDATE crm_client_upload_checklist_items SET status=\'uploaded\', file_url=?, uploaded_at=NOW(), notes=NULL WHERE id=?', { replacements: [blob.url, itemId] });
     return NextResponse.json({ success: true, fileUrl: blob.url });
   } catch (error) { console.error('Client portal upload failed:', error); return NextResponse.json({ error: 'Unable to save this document.' }, { status: 500 }); }

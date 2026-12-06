@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { put } from '@vercel/blob';
+import { storeUpload } from '@/lib/storage';
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
@@ -56,8 +56,8 @@ export async function POST(request: NextRequest) {
   );
   const nextVersion = (previous?.version || 0) + 1;
 
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const blob = await put(`hr-handbook/${category}/${Date.now()}_${safeName}`, file, { access: 'public', addRandomSuffix: true });
+  const blob = await storeUpload(file, { prefix: `hr-handbook/${category.replace(/[^A-Za-z0-9-]/g, '_') || 'General'}`, fileName: file.name });
+  if (blob instanceof Response) return blob;
 
   await sequelize.query(`UPDATE crm_hr_handbook_documents SET is_current = 0 WHERE category = :category`, { replacements: { category } });
 

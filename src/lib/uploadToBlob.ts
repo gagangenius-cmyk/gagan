@@ -1,23 +1,53 @@
 'use client';
 
-import { upload } from '@vercel/blob/client';
-
 /**
- * Uploads a file directly from the browser to Vercel Blob, bypassing this
- * app's serverless functions entirely for the file bytes (only a small JSON
- * token handshake goes through /api/blob/upload). Use this instead of
- * posting FormData to an API route — Vercel's serverless functions cap
- * request bodies at ~4.5MB, which proof-of-payment scans and signed
- * agreement PDFs can easily exceed.
+ * Uploads a file from the browser to this app's private storage
+ * (POST /api/files/upload) and resolves with `{ url, pathname, ... }` - the
+ * same shape callers used from Vercel Blob's `upload()`. The returned `url` is
+ * an authenticated `/api/files/...` link, not a public URL: only signed-in
+ * users allowed to see the related record can open it. The file's real type
+ * is checked on the server; only PDFs, images and Office documents are kept.
+ *
+ * `pathname` is used as the storage folder (e.g. `opportunity-documents/42/x`):
+ * keep the record id in it, since access checks are based on it.
  */
-export async function uploadFileToBlob(
+export type UploadedFile = {
+  url: string;
+  downloadUrl: string;
+  pathname: string;
+  contentType: string;
+  size: number;
+};
+
+export function uploadFileToBlob(
   file: File,
   pathname: string,
   onProgress?: (percentage: number) => void,
-) {
-  return upload(pathname, file, {
-    access: 'public',
-    handleUploadUrl: '/api/blob/upload',
-    onUploadProgress: onProgress ? (event) => onProgress(event.percentage) : undefined,
+): Promise<UploadedFile> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('pathname', pathname);
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/files/upload');
+    xhr.withCredentials = true;
+    if (onProgress) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+      };
+    }
+    xhr.onload = () => {
+      let body: { error?: string } & Partial<UploadedFile> = {};
+      try { body = JSON.parse(xhr.responseText || '{}'); } catch { /* non-JSON error page */ }
+      if (xhr.status >= 200 && xhr.status < 300 && body.url) {
+        onProgress?.(100);
+        resolve(body as UploadedFile);
+      } else {
+        reject(new Error(body.error || `Upload failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Upload failed: network error'));
+    xhr.send(form);
   });
 }

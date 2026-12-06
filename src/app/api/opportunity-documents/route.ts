@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Op, QueryTypes } from 'sequelize';
 import { CrmcOpportunityDocuments } from '@/models';
-import { put } from '@vercel/blob';
+import { storeUpload } from '@/lib/storage';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
 import { sequelize } from '@/lib/sequelize';
@@ -138,14 +138,10 @@ export async function POST(request: NextRequest) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const fileName = `${Date.now()}_${safeName}`;
 
-      // Serverless functions (Vercel) have a read-only filesystem, so documents
-      // are stored in Vercel Blob rather than written to local disk. The returned
-      // `blob.url` is a permanent, publicly-fetchable HTTPS URL — that's what
-      // gets saved as filePath instead of a local /uploads/... path.
-      const blob = await put(`opportunity-documents/${opportunityId}/${fileName}`, file, {
-        access: 'public',
-        addRandomSuffix: true,
-      });
+      // Private storage: filePath is an authenticated /api/files/... link
+      // (see src/lib/storage.ts), checked against this opportunity's access.
+      const blob = await storeUpload(file, { prefix: `opportunity-documents/${Number(opportunityId)}`, fileName: file.name });
+      if (blob instanceof Response) return blob as NextResponse;
 
       const document = await CrmcOpportunityDocuments.create({
         opportunityId,
@@ -154,7 +150,7 @@ export async function POST(request: NextRequest) {
         fileName,
         filePath: blob.url,
         fileSize: file.size,
-        mimeType: file.type || 'application/octet-stream',
+        mimeType: blob.contentType,
         category,
         status: 'uploaded',
         uploadDate: new Date(),

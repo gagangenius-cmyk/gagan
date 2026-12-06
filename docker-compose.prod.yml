@@ -13,6 +13,11 @@ x-app-env: &app-env
   REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
   # nginx overwrites X-Real-IP with the real client IP (Cloudflare-aware).
   TRUSTED_IP_HEADER: x-real-ip
+  # Uploads and generated documents stay on the private_storage volume and are
+  # served only through authenticated routes (src/lib/storage.ts).
+  FILE_STORAGE_DRIVER: local
+  PRIVATE_STORAGE_DIR: /app/private-storage/files
+  DOCUMENT_STORAGE_PROVIDER: local
 
 x-app-common: &app-common
   build:

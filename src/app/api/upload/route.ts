@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { put } from '@vercel/blob';
+import { storeUpload } from '@/lib/storage';
 import { basename, join } from 'path';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 
@@ -56,9 +56,8 @@ export async function POST(request: NextRequest) {
 
     // Vercel's serverless functions have a read-only filesystem, so files are
     // stored in Vercel Blob rather than written to local disk.
-    const blob = await put(`events/${uniqueFileName}`, file, {
-      access: 'public',
-    });
+    const blob = await storeUpload(file, { prefix: 'events', fileName: uniqueFileName });
+    if (blob instanceof Response) return blob as NextResponse;
     const fileUrl = blob.url;
 
     return NextResponse.json({

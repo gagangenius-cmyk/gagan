@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import path from 'path';
-import { randomUUID } from 'crypto';
-import { put } from '@vercel/blob';
+import { storeUpload } from '@/lib/storage';
 import { apiError, invalidRequest } from '@/lib/apiError';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 
@@ -26,21 +24,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Files must be 20 MB or smaller' }, { status: 413 });
     }
 
-    const extension = path.extname(file.name).replace(/[^.a-z0-9]/gi, '').slice(0, 12);
-    const fileName = `${randomUUID()}${extension}`;
-
-    // Serverless functions (Vercel) have a read-only filesystem, so files are
-    // stored in Vercel Blob rather than written to local disk.
-    const blob = await put(`operations/${operationsModule}/${leadId}/${fileName}`, file, {
-      access: 'public',
-    });
+    const blob = await storeUpload(file, { prefix: `operations/${operationsModule}/${leadId}`, fileName: file.name, maxBytes: MAX_FILE_SIZE });
+    if (blob instanceof Response) return blob;
 
     return NextResponse.json({
       success: true,
       file: {
         name: file.name,
         size: file.size,
-        type: file.type,
+        type: blob.contentType,
         url: blob.url,
       },
     });

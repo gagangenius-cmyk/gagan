@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { put } from '@vercel/blob';
+import { storeUpload } from '@/lib/storage';
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { requireClientAuth, isClientAuthError } from '@/lib/clientApiAuth';
@@ -48,11 +48,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'This file was already uploaded a moment ago.' }, { status: 409 });
     }
 
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const blob = await put(`client-portal-documents/${client.leadId}/${checklistKey}/${Date.now()}_${safeName}`, file, {
-      access: 'public',
-      addRandomSuffix: true,
+    const blob = await storeUpload(file, {
+      prefix: `client-portal-documents/${Number(client.leadId)}/${checklistKey.replace(/[^A-Za-z0-9-]/g, '_') || 'document'}`,
+      fileName: file.name,
+      maxBytes: 15 * 1024 * 1024,
     });
+    if (blob instanceof Response) return blob as NextResponse;
 
     const result = await ClientPortalService.recordUpload({
       leadId: client.leadId,

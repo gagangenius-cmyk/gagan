@@ -1,7 +1,7 @@
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import crypto from 'crypto';
-import { put } from '@vercel/blob';
+import { storeFile } from '@/lib/storage';
 import { HRService } from '@/services/hr-service';
 import { runOnce } from '@/lib/runOnce';
 
@@ -831,12 +831,8 @@ export class PROService {
     // hosting the write never survives past the request, and the link was also
     // hardcoded to localhost. Blob storage (already used for payslips/letters)
     // gives back a URL that's actually reachable regardless of host.
-    const blob = await put(`generated-documents/wps/${fileName}`, lines.join('\n'), {
-      access: 'public',
-      contentType: 'text/plain',
-      addRandomSuffix: true,
-      token: process.env.BLOB_READ_WRITE_TOKEN,
-    });
+    // Server-generated payroll export (salaries + bank accounts): private storage.
+    const blob = await storeFile(lines.join('\n'), { prefix: 'generated-documents/wps', fileName, trustedContentType: 'text/plain' });
     return blob.url;
   }
 

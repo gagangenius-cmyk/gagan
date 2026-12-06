@@ -4,8 +4,9 @@ import { put } from '@vercel/blob';
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { runOnce } from '@/lib/runOnce';
 
-const ensureTable = async () => {
+const ensureTable = async () => runOnce('api.hr.handbook.ensureTable', async () => {
   await sequelize.query(`
     CREATE TABLE IF NOT EXISTS crm_hr_handbook_documents (
       document_id CHAR(36) PRIMARY KEY,
@@ -20,7 +21,7 @@ const ensureTable = async () => {
       INDEX idx_hr_handbook_current (is_current)
     )
   `);
-};
+});
 
 // Any authenticated employee can view the handbook - it's company policy, not an HR-only
 // screen, so there's no permission gate on GET (only on the upload/POST path below).

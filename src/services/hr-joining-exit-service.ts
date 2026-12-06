@@ -3,6 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { HRService } from '@/services/hr-service';
 import { sendEmail } from '@/lib/mailer';
+import { runOnce } from '@/lib/runOnce';
 
 type CandidateInput = { full_name: string; email: string; phone?: string; applied_position: string; applied_date?: string; source?: string; created_by?: string };
 type ExitInput = {
@@ -19,7 +20,7 @@ type ExitInput = {
 type WorkflowRow = Record<string, string | number | null>;
 
 export class HRJoiningExitService {
-  static async ensureTables() {
+  static async ensureTables() { return runOnce('HRJoiningExitService.ensureTables', async () => {
     await sequelize.query(`CREATE TABLE IF NOT EXISTS crm_hr_recruitment_candidates (
       candidate_id CHAR(36) PRIMARY KEY, full_name VARCHAR(255) NOT NULL, email VARCHAR(255) NOT NULL, phone VARCHAR(80) NULL, applied_position VARCHAR(180) NOT NULL, applied_date DATE NOT NULL, source VARCHAR(120) NULL,
       interview_date DATETIME NULL, interview_outcome ENUM('Pending','Pass','Fail') NOT NULL DEFAULT 'Pending', status ENUM('Applied','Interviewed','Selected','Rejected','Offer Sent','Accepted','Joined') NOT NULL DEFAULT 'Applied', rejection_reason TEXT NULL,
@@ -32,7 +33,7 @@ export class HRJoiningExitService {
     await this.addColumnIfMissing('crm_hr_exit_requests', 'additional_comments', 'TEXT NULL AFTER notes');
     await this.addColumnIfMissing('crm_hr_exit_requests', 'branch_snapshot', 'VARCHAR(255) NULL AFTER additional_comments');
     await this.addColumnIfMissing('crm_hr_exit_requests', 'workflow_stage', "ENUM('Submitted','Under Review','Acknowledged','Exit Process') NOT NULL DEFAULT 'Submitted' AFTER status");
-  }
+  }); }
 
   private static async addColumnIfMissing(table: string, column: string, definition: string) {
     const [existing] = await sequelize.query<{ cnt: number }>(

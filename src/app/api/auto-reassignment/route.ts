@@ -4,8 +4,9 @@ import { QueryTypes } from 'sequelize';
 import { verifyToken } from '@/lib/auth';
 import { isCeo } from '@/lib/roleChecks';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { runOnce } from '@/lib/runOnce';
 
-const ensureRulesTable = async () => {
+const ensureRulesTable = async () => runOnce('api.autoReassignment.ensureRulesTable', async () => {
   await sequelize.query(`
     CREATE TABLE IF NOT EXISTS crm_auto_reassignment_rules (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -36,7 +37,7 @@ const ensureRulesTable = async () => {
         ('Default 6-Hour Rule', 'Auto reassign leads untouched for 6+ hours', 6, 1, 'available', 0, 1)
     `);
   }
-};
+});
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['transfers.manage']);

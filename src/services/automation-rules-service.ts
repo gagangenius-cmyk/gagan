@@ -1,6 +1,7 @@
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { ModuleNotificationService } from '@/services/module-notification-service';
+import { runOnce } from '@/lib/runOnce';
 
 // Generic trigger -> condition -> action automation engine. Each rule is a
 // row of config (crm_automation_rules), not a code change - the point is
@@ -203,7 +204,7 @@ export class AutomationRulesService {
     return { expression: '*/30 * * * *', timezone: 'Asia/Dubai' };
   }
 
-  static async ensureTables() {
+  static async ensureTables() { return runOnce('AutomationRulesService.ensureTables', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_automation_rules (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -238,7 +239,7 @@ export class AutomationRulesService {
           REFERENCES crm_automation_rules(id) ON DELETE CASCADE
       )
     `);
-  }
+  }); }
 
   // ---- CRUD ----
 

@@ -3,6 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { ModuleNotificationService } from '@/services/module-notification-service';
 import { PROService } from '@/services/pro-service';
+import { runOnce } from '@/lib/runOnce';
 
 type ReminderParty = 'pro_officer' | 'super_admin' | 'admin' | 'employee' | 'hr' | 'finance';
 type ReminderItem = {
@@ -92,7 +93,7 @@ export class RenewalReminderService {
     return maxThresholdDays;
   }
 
-  static async ensureNotificationLogTable() {
+  static async ensureNotificationLogTable() { return runOnce('RenewalReminderService.ensureNotificationLogTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS notification_log (
         log_id CHAR(36) PRIMARY KEY,
@@ -115,7 +116,7 @@ export class RenewalReminderService {
         INDEX idx_notification_log_sent (sent_at)
       )
     `);
-  }
+  }); }
 
   private static async roleRecipients(party: ReminderParty, employeeId?: string | null) {
     if (party === 'employee') return uniqueNumbers([parseUserId(employeeId)]);

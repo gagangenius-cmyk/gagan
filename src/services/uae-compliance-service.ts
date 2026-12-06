@@ -2,6 +2,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { PROService } from '@/services/pro-service';
 import { HRService } from '@/services/hr-service';
+import { runOnce } from '@/lib/runOnce';
 
 type ComplianceSeverity = 'Info' | 'Warning' | 'Critical';
 type ComplianceStatus = 'Compliant' | 'Attention Required' | 'At Risk';
@@ -91,7 +92,7 @@ export class UAEComplianceService {
   // the table as it exists in any real environment (see dataAccessAudit.ts's
   // own comment) and would only have mattered on a fresh install anyway,
   // since this is a no-op everywhere the table already exists.
-  static async ensurePrivacyAuditTable() {
+  static async ensurePrivacyAuditTable() { return runOnce('UAEComplianceService.ensurePrivacyAuditTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS data_access_audit_log (
         audit_id CHAR(36) PRIMARY KEY,
@@ -106,7 +107,7 @@ export class UAEComplianceService {
         INDEX idx_data_access_created (accessed_at)
       )
     `);
-  }
+  }); }
 
   static async getComplianceChecks() {
     await Promise.all([

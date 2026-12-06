@@ -3,6 +3,7 @@ import { sequelize } from '@/lib/sequelize';
 import { getSalesReportData, type SalesReportRow, type SalesReportSummary } from '@/lib/salesReportData';
 import { getBalanceReportData, type BalanceReportRow, type BalanceReportSummary } from '@/lib/balanceReportData';
 import { sendEmail } from '@/lib/mailer';
+import { runOnce } from '@/lib/runOnce';
 
 type RecipientRole = 'ceo' | 'branch_manager' | 'counsellor';
 type Recipient = { id: number; name: string; email: string; role: RecipientRole; branchId: number | null };
@@ -101,7 +102,7 @@ export class MonthlyReportService {
     return cronSchedule;
   }
 
-  static async ensureLogTable() {
+  static async ensureLogTable() { return runOnce('MonthlyReportService.ensureLogTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS monthly_report_log (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -115,7 +116,7 @@ export class MonthlyReportService {
         INDEX idx_monthly_report_log_period (period_month)
       )
     `);
-  }
+  }); }
 
   // Role text-matching mirrors resolveModuleRoleKey (modulePermissions.ts) /
   // roleChecks.ts, kept independent here (server-side, DB-driven) rather

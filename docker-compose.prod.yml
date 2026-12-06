@@ -1,84 +1,164 @@
-version: '3.8'
+# Production stack: Cloudflare -> nginx -> app (2 replicas) + worker, with
+# MySQL and Redis on an internal network that is never published.
+#
+#   cp .env.example .env.production   # fill in real values (see deploy/README.md)
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Only nginx publishes ports. MySQL and Redis have NO `ports:` on purpose -
+# they are reachable only from the app/worker containers.
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: mysql://${DB_USER}:${DB_PASSWORD}@mysql:3306/${DB_NAME}
+  REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+  # nginx overwrites X-Real-IP with the real client IP (Cloudflare-aware).
+  TRUSTED_IP_HEADER: x-real-ip
+
+x-app-common: &app-common
+  build:
+    context: .
+    dockerfile: Dockerfile.prod
+    args:
+      NEXT_PUBLIC_PUSHER_KEY: ${NEXT_PUBLIC_PUSHER_KEY:-}
+      NEXT_PUBLIC_PUSHER_CLUSTER: ${NEXT_PUBLIC_PUSHER_CLUSTER:-}
+  image: crm-app:latest
+  env_file: .env.production
+  restart: unless-stopped
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  volumes:
+    - private_storage:/app/private-storage
+  # Root filesystem is read-only; only these paths are writable.
+  read_only: true
+  tmpfs:
+    - /tmp:mode=1777
+    # Next.js data cache (unstable_cache on dashboards/analytics)
+    - /app/.next/cache:mode=1777
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
 
 services:
-  # Next.js Application
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile.prod
-    ports:
-      - "3000:3000"
-    environment:
-      - NODE_ENV=production
-      - NEXTAUTH_URL=https://your-domain.com
-      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
-      - DATABASE_URL=${DATABASE_URL}
-      - REDIS_URL=${REDIS_URL}
-    depends_on:
-      - postgres
-      - redis
-    restart: unless-stopped
-    networks:
-      - app-network
-
-  # PostgreSQL Database
-  postgres:
-    image: postgres:15-alpine
-    environment:
-      POSTGRES_DB: dm_immigration
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
-    ports:
-      - "5432:5432"
-    restart: unless-stopped
-    networks:
-      - app-network
-
-  # Redis for caching
-  redis:
-    image: redis:7-alpine
-    command: redis-server --appendonly yes
-    volumes:
-      - redis_data:/data
-    ports:
-      - "6379:6379"
-    restart: unless-stopped
-    networks:
-      - app-network
-
-  # Nginx Reverse Proxy
   nginx:
-    image: nginx:alpine
+    image: nginx:1.28-alpine
+    restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
-      - ./nginx/ssl:/etc/nginx/ssl
-      - ./nginx/logs:/var/log/nginx
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/nginx/cloudflare-realip.conf:/etc/nginx/cloudflare-realip.conf:ro
+      # Cloudflare Origin Certificate + key (see deploy/README.md)
+      - ./deploy/nginx/certs:/etc/nginx/certs:ro
     depends_on:
       - app
-    restart: unless-stopped
-    networks:
-      - app-network
+    networks: [edge]
+    security_opt:
+      - no-new-privileges:true
 
-  # SSL Certificate Generator (Let's Encrypt)
-  certbot:
-    image: certbot/certbot
+  app:
+    <<: *app-common
+    environment:
+      <<: *app-env
+      RUN_SCHEDULED_JOBS: "false"
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          memory: 1g
+    networks: [edge, backend]
+
+  # Runs the scheduled jobs (renewal reminders, monthly reports, lead-pool SLA,
+  # automation rules) exactly once. Same image, never receives web traffic.
+  worker:
+    <<: *app-common
+    environment:
+      <<: *app-env
+      RUN_SCHEDULED_JOBS: "true"
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 768m
+    networks: [edge, backend]
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-connections=300
+      - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL:-1G}
+      - --slow-query-log=ON
+      - --long-query-time=0.5
     volumes:
-      - ./nginx/ssl:/etc/letsencrypt
-      - ./nginx/logs:/var/log/letsencrypt
-    command: certonly --webroot --webroot-path=/var/www/html --email admin@your-domain.com --agree-tos --no-eff-email -d your-domain.com
-    networks:
-      - app-network
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD}
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [backend]
+
+  # Nightly compressed MySQL dump, kept 14 days (copy off-site, see deploy/README.md).
+  backup:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_PWD: ${DB_ROOT_PASSWORD}
+      DB_NAME: ${DB_NAME}
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    volumes:
+      - ./deploy/backup/backup.sh:/backup.sh:ro
+      - mysql_backups:/backups
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks: [backend]
 
 volumes:
-  postgres_data:
+  mysql_data:
   redis_data:
+  mysql_backups:
+  private_storage:
 
 networks:
-  app-network:
-    driver: bridge
+  # nginx <-> app, and outbound internet for app/worker (Pusher, Blob, SMTP, Meta).
+  edge:
+  # Database tier: no outbound internet, not reachable from outside.
+  backend:
+    internal: true

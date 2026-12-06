@@ -3,6 +3,7 @@ import { sequelize } from '@/lib/sequelize';
 import crypto from 'crypto';
 import { put } from '@vercel/blob';
 import { HRService } from '@/services/hr-service';
+import { runOnce } from '@/lib/runOnce';
 
 type RenewalRow = {
   id: number;
@@ -220,7 +221,7 @@ export class PROService {
     }
   }
 
-  static async ensureDashboardTables() {
+  static async ensureDashboardTables() { return runOnce('PROService.ensureDashboardTables', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_pro_documents (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -289,7 +290,7 @@ export class PROService {
       )
     `);
 
-  }
+  }); }
 
   static async getDashboardData() {
     await this.ensureDashboardTables();
@@ -574,7 +575,7 @@ export class PROService {
     return { document_id: input.document_id, status };
   }
 
-  static async ensureEmployeeImmigrationTable() {
+  static async ensureEmployeeImmigrationTable() { return runOnce('PROService.ensureEmployeeImmigrationTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_pro_employee_immigration (
         pro_emp_id CHAR(36) PRIMARY KEY,
@@ -602,7 +603,7 @@ export class PROService {
         INDEX idx_pro_employee_visa_status (visa_status)
       )
     `);
-  }
+  }); }
 
   static async createEmployeeImmigrationRecord(input: EmployeeImmigrationInput) {
     await this.ensureEmployeeImmigrationTable();
@@ -779,7 +780,7 @@ export class PROService {
     );
   }
 
-  static async ensureWpsManagementTable() {
+  static async ensureWpsManagementTable() { return runOnce('PROService.ensureWpsManagementTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_pro_wps_records (
         wps_id CHAR(36) PRIMARY KEY,
@@ -802,7 +803,7 @@ export class PROService {
         INDEX idx_pro_wps_processed_by (processed_by)
       )
     `);
-  }
+  }); }
 
   private static async buildSifFile(input: {
     wpsId: string;
@@ -981,7 +982,7 @@ export class PROService {
     );
   }
 
-  static async ensureInsuranceRecordsTable() {
+  static async ensureInsuranceRecordsTable() { return runOnce('PROService.ensureInsuranceRecordsTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_pro_insurance_records (
         insurance_id CHAR(36) PRIMARY KEY,
@@ -1007,7 +1008,7 @@ export class PROService {
       )
     `);
 
-  }
+  }); }
 
   static async createInsuranceRecord(input: InsuranceRecordInput) {
     await this.ensureInsuranceRecordsTable();
@@ -1155,7 +1156,7 @@ export class PROService {
     return dashboard.monthlyProTaskList;
   }
 
-  static async ensureGccBranchDocumentsTable() {
+  static async ensureGccBranchDocumentsTable() { return runOnce('PROService.ensureGccBranchDocumentsTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_pro_gcc_branch_documents (
         branch_id CHAR(36) PRIMARY KEY,
@@ -1182,7 +1183,7 @@ export class PROService {
       )
     `);
 
-  }
+  }); }
 
   static async createGccBranchDocument(input: GccBranchDocumentInput) {
     await this.ensureGccBranchDocumentsTable();
@@ -1321,7 +1322,7 @@ export class PROService {
     );
   }
 
-  static async ensureOwnerDocumentsTable() {
+  static async ensureOwnerDocumentsTable() { return runOnce('PROService.ensureOwnerDocumentsTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_pro_owner_documents (
         owner_id CHAR(36) PRIMARY KEY,
@@ -1353,7 +1354,7 @@ export class PROService {
       )
     `);
 
-  }
+  }); }
 
   static async createOwnerDocument(input: OwnerDocumentInput) {
     await this.ensureOwnerDocumentsTable();

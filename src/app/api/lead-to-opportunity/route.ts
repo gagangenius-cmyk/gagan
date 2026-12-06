@@ -14,6 +14,7 @@ import { ensurePayHistoryAdminFeeColumns } from '@/lib/ensurePayHistoryAdminFeeC
 import { ensureClientActualNameColumn } from '@/lib/ensureClientActualNameColumn';
 import crypto from 'crypto';
 import { safeErrorMessage } from '@/lib/apiError';
+import { runOnce } from '@/lib/runOnce';
 
 const LEAD_FLOW_ATTRIBUTES = [
   'id',
@@ -1247,7 +1248,13 @@ async function getExistingAttributes(table: string, attributes: string[]): Promi
   return attributes.filter((attribute) => columns.has(attribute));
 }
 
-async function getTableColumns(table: string, transaction?: Transaction): Promise<Set<string>> {
+// Column sets only change with a migration (followed by a restart), so they are
+// looked up once per process instead of on every conversion.
+function getTableColumns(table: string, transaction?: Transaction): Promise<Set<string>> {
+  return runOnce(`columns:${table}`, () => loadTableColumns(table, transaction));
+}
+
+async function loadTableColumns(table: string, transaction?: Transaction): Promise<Set<string>> {
   const [rows] = await sequelize.query(
     `SHOW COLUMNS FROM ${table}`,
     { transaction }

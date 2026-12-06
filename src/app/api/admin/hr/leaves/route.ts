@@ -3,6 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
+import { runOnce } from '@/lib/runOnce';
 
 const toPositiveInt = (value: string | null, fallback: number) => {
   const parsed = Number.parseInt(value || '', 10);
@@ -19,7 +20,7 @@ const addColIfMissing = async (table: string, col: string, def: string) => {
   }
 };
 
-const ensureLeaveTables = async () => {
+const ensureLeaveTables = async () => runOnce('api.hr.leaves.ensureLeaveTables', async () => {
   await sequelize.query(`
     CREATE TABLE IF NOT EXISTS crm_leave_type (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -52,7 +53,7 @@ const ensureLeaveTables = async () => {
   await addColIfMissing('crm_leave_history', 'notf', 'INT NOT NULL DEFAULT 0');
   await addColIfMissing('crm_leave_history', 'approved_date', 'DATE NULL');
   await addColIfMissing('crm_leave_history', 'reject_date', 'DATE NULL');
-};
+});
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['hr.view', 'hr.self']);

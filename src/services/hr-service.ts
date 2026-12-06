@@ -7,6 +7,7 @@ import { resolveBranchCurrency } from '@/lib/branchCurrency';
 import { resolveEmployeeTimezone, formatInTimezone } from '@/lib/branchTimezone';
 import { hashPassword } from '@/lib/auth';
 import { sendEmail } from '@/lib/mailer';
+import { runOnce } from '@/lib/runOnce';
 
 type WorkforceRow = {
   totalEmployees: number;
@@ -438,7 +439,7 @@ export class HRService {
     return leaveEntitlements;
   }
 
-  static async ensureAttendanceRecordTable() {
+  static async ensureAttendanceRecordTable() { return runOnce('HRService.ensureAttendanceRecordTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_hr_attendance_records (
         attendance_id CHAR(36) PRIMARY KEY,
@@ -458,7 +459,7 @@ export class HRService {
         INDEX idx_hr_attendance_source (source)
       )
     `);
-  }
+  }); }
 
   static async listAttendanceRecords(options: {
     employeeId?: string;
@@ -676,7 +677,7 @@ export class HRService {
 
   // --- Employee self-service: clock in/out, breaks ---------------------------------
 
-  static async ensureAttendanceBreaksTable() {
+  static async ensureAttendanceBreaksTable() { return runOnce('HRService.ensureAttendanceBreaksTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_hr_attendance_breaks (
         break_id CHAR(36) PRIMARY KEY,
@@ -692,7 +693,7 @@ export class HRService {
         INDEX idx_hr_attendance_breaks_employee (employee_id)
       )
     `);
-  }
+  }); }
 
   private static async getTodayAttendanceRow(employeeId: string) {
     const timeZone = await resolveEmployeeTimezone(employeeId);
@@ -958,7 +959,7 @@ export class HRService {
     return { summary, detail, detailTotal: Number(detailTotal) || 0 };
   }
 
-  static async ensureHolidaysTable() {
+  static async ensureHolidaysTable() { return runOnce('HRService.ensureHolidaysTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_hr_holidays (
         holiday_id CHAR(36) PRIMARY KEY,
@@ -972,7 +973,7 @@ export class HRService {
         INDEX idx_hr_holidays_branch (branch_id)
       )
     `);
-  }
+  }); }
 
   static async listHolidays(branchId?: number | null) {
     await this.ensureHolidaysTable();
@@ -1026,7 +1027,7 @@ export class HRService {
   // company currently operates a single branch, so only the global row is
   // populated at first, but this stays extensible without a schema change
   // if that changes).
-  static async ensureAttendanceSettingsTable() {
+  static async ensureAttendanceSettingsTable() { return runOnce('HRService.ensureAttendanceSettingsTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_hr_attendance_settings (
         branch_id INT NOT NULL DEFAULT 0,
@@ -1036,7 +1037,7 @@ export class HRService {
         PRIMARY KEY (branch_id)
       )
     `);
-  }
+  }); }
 
   private static parseWeeklyOffDays(csv: string): number[] {
     return csv
@@ -1113,7 +1114,7 @@ export class HRService {
     return workingDays;
   }
 
-  static async ensureLeaveManagementTables() {
+  static async ensureLeaveManagementTables() { return runOnce('HRService.ensureLeaveManagementTables', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_hr_leave_requests (
         leave_id CHAR(36) PRIMARY KEY,
@@ -1172,7 +1173,7 @@ export class HRService {
         INDEX idx_hr_leave_balance_employee (employee_id, year)
       )
     `);
-  }
+  }); }
 
   private static async addColumnIfMissing(table: string, column: string, definition: string) {
     const [existing] = await sequelize.query<{ cnt: number }>(
@@ -1263,7 +1264,7 @@ export class HRService {
     }
   }
 
-  static async ensureEOSBSettlementTable() {
+  static async ensureEOSBSettlementTable() { return runOnce('HRService.ensureEOSBSettlementTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_hr_eosb_settlements (
         eosb_id CHAR(36) PRIMARY KEY,
@@ -1288,9 +1289,9 @@ export class HRService {
         INDEX idx_hr_eosb_settlement_date (settlement_date)
       )
     `);
-  }
+  }); }
 
-  static async ensurePayslipTable() {
+  static async ensurePayslipTable() { return runOnce('HRService.ensurePayslipTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_hr_payslips (
         payslip_id CHAR(36) PRIMARY KEY,
@@ -1319,9 +1320,9 @@ export class HRService {
       )
     `);
     await this.addColumnIfMissing('crm_hr_payslips', 'currency_code', "VARCHAR(10) NOT NULL DEFAULT 'AED' AFTER net_salary");
-  }
+  }); }
 
-  static async ensureCompensationTable() {
+  static async ensureCompensationTable() { return runOnce('HRService.ensureCompensationTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_hr_employee_compensation (
         employee_id CHAR(36) PRIMARY KEY,
@@ -1334,7 +1335,7 @@ export class HRService {
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       )
     `);
-  }
+  }); }
 
   static async getCompensation(employeeId: string) {
     await this.ensureCompensationTable();
@@ -1568,7 +1569,7 @@ export class HRService {
     );
   }
 
-  static async ensureExitChecklistTables() {
+  static async ensureExitChecklistTables() { return runOnce('HRService.ensureExitChecklistTables', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_hr_exit_checklists (
         checklist_id CHAR(36) PRIMARY KEY,
@@ -1604,7 +1605,7 @@ export class HRService {
         INDEX idx_hr_exit_item_status (status)
       )
     `);
-  }
+  }); }
 
   static getExitChecklistTemplate() {
     return exitChecklistTemplates.map(([department, item, owner], index) => ({
@@ -1811,7 +1812,7 @@ export class HRService {
     return { item_id: input.item_id, status: input.status };
   }
 
-  static async ensureLetterTables() {
+  static async ensureLetterTables() { return runOnce('HRService.ensureLetterTables', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_hr_letter_templates (
         template_id CHAR(36) PRIMARY KEY,
@@ -1878,7 +1879,7 @@ export class HRService {
         );
       }
     }
-  }
+  }); }
 
   static async listLetterTemplates() {
     await this.ensureLetterTables();
@@ -2059,7 +2060,7 @@ export class HRService {
     };
   }
 
-  static async ensureExitInterviewTable() {
+  static async ensureExitInterviewTable() { return runOnce('HRService.ensureExitInterviewTable', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_hr_exit_interviews (
         exit_id CHAR(36) PRIMARY KEY,
@@ -2085,7 +2086,7 @@ export class HRService {
         INDEX idx_hr_exit_interview_date (interview_date)
       )
     `);
-  }
+  }); }
 
   static async createExitInterview(input: ExitInterviewInput) {
     await this.ensureExitInterviewTable();
@@ -3013,9 +3014,9 @@ export class HRService {
     }
   }
 
-  static async ensureEmployeeCoreColumns() {
+  static async ensureEmployeeCoreColumns() { return runOnce('HRService.ensureEmployeeCoreColumns', async () => {
     await this.ensureWorkforceDashboardTables();
-  }
+  }); }
 
   // `isUpdate` matters because every column here is COALESCE'd against the
   // existing row in updateEmployee's SQL: a field must resolve to actual NULL
@@ -3462,7 +3463,7 @@ export class HRService {
     return dashboard.exitPipelineAttrition;
   }
 
-  static async ensureWorkforceDashboardTables() {
+  static async ensureWorkforceDashboardTables() { return runOnce('HRService.ensureWorkforceDashboardTables', async () => {
     await this.addColumnIfMissing('crm_employee', 'work_location', "ENUM('Onshore', 'Offshore', 'Remote-UAE', 'GCC-Branch') NOT NULL DEFAULT 'Onshore'");
     await this.addColumnIfMissing('crm_employee', 'work_country', "VARCHAR(255) NULL DEFAULT 'UAE'");
     await this.addColumnIfMissing('crm_employee', 'work_city', 'VARCHAR(255) NULL');
@@ -3484,7 +3485,7 @@ export class HRService {
         INDEX idx_hr_headcount_snapshot_date (snapshot_date)
       )
     `);
-  }
+  }); }
 
   static async getDashboardData() {
     await this.ensureWorkforceDashboardTables();

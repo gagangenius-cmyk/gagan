@@ -59,3 +59,6 @@ next-env.d.ts
 
 # generated documents must never be served from public/
 /public/generated-documents
+
+# TLS private keys / origin certificates
+/deploy/nginx/certs/

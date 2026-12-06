@@ -4,8 +4,9 @@ import { sequelize } from '@/lib/sequelize';
 import { notifyUser, notifyRole } from '@/lib/notify';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
+import { runOnce } from '@/lib/runOnce';
 
-const ensureTable = async () => {
+const ensureTable = async () => runOnce('api.complianceApprovals.ensureTable', async () => {
   await sequelize.query(`
     CREATE TABLE IF NOT EXISTS crm_opportunity_compliance_approvals (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -27,7 +28,7 @@ const ensureTable = async () => {
       INDEX idx_compliance_status (status)
     )
   `);
-};
+});
 
 function isComplianceReviewer(auth: any) {
   const role = String(auth?.roleName || auth?.type || auth?.roleType || '').toLowerCase();

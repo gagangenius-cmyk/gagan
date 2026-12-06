@@ -5,6 +5,7 @@ import { sequelize } from '@/lib/sequelize';
 import { hashPassword, verifyPassword } from '@/lib/auth';
 import { sendEmail } from '@/lib/mailer';
 import { getChecklistRulesForService } from '@/lib/clientChecklistRules';
+import { runOnce } from '@/lib/runOnce';
 
 type VerifiedLead = {
   leadId: number;
@@ -35,7 +36,7 @@ const sendClientEmail = async (to: string, subject: string, html: string) => {
 };
 
 export class ClientPortalService {
-  static async ensureTables() {
+  static async ensureTables() { return runOnce('ClientPortalService.ensureTables', async () => {
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS crm_client_credentials (
         client_credential_id CHAR(36) PRIMARY KEY,
@@ -102,7 +103,7 @@ export class ClientPortalService {
         INDEX idx_client_status_log_lead (lead_id, created_at)
       )
     `);
-  }
+  }); }
 
   // The compliance/accounts gate - mirrors src/app/api/admin/clients/route.ts exactly,
   // so "is this lead a verified client" is derived from the same source of truth

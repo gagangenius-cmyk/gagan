@@ -4,6 +4,13 @@ export async function register() {
       throw new Error('JWT_SECRET must be set in production. Set it in .env.production before starting the server.');
     }
 
+    // Scheduled jobs must run in exactly one process. With several app
+    // replicas (docker-compose.prod.yml) the web replicas set
+    // RUN_SCHEDULED_JOBS=false and a single `worker` container runs them;
+    // otherwise every replica would send every reminder/report once each.
+    // Unset = run them (single-process deployments keep working unchanged).
+    if (process.env.RUN_SCHEDULED_JOBS === 'false') return;
+
     const { startRenewalReminderCron } = await import('@/lib/renewal-reminder-cron');
     await startRenewalReminderCron();
 

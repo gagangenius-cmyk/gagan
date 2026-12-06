@@ -4,6 +4,7 @@ import { sequelize } from '@/lib/sequelize';
 import { Op, QueryTypes } from 'sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { recordLeadAssignment } from '@/lib/leadRemarks';
+import { runOnce } from '@/lib/runOnce';
 
 type Rule = {
   id: number;
@@ -15,7 +16,7 @@ type Rule = {
   lead_quality_filter: string;
 };
 
-const ensureRunTable = () =>
+const ensureRunTable = () => runOnce('api.autoReassignmentRun.ensureRunTable', () =>
   sequelize.query(`
     CREATE TABLE IF NOT EXISTS crm_auto_reassignment_runs (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -23,9 +24,9 @@ const ensureRunTable = () =>
       reassigned INT NOT NULL DEFAULT 0,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
-  `);
+  `));
 
-const ensureRulesTable = async () => {
+const ensureRulesTable = async () => runOnce('api.autoReassignmentRun.ensureRulesTable', async () => {
   await sequelize.query(`
     CREATE TABLE IF NOT EXISTS crm_auto_reassignment_rules (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -42,7 +43,7 @@ const ensureRulesTable = async () => {
       updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )
   `);
-};
+});
 
 export async function POST(request: NextRequest) {
   const auth = requireAuth(request, ['transfers.manage']);

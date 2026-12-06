@@ -4,6 +4,7 @@ import { put } from '@vercel/blob';
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { runOnce } from '@/lib/runOnce';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -11,7 +12,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 // (src/app/api/v1/[...path]/route.ts) - this route exists so the browser-session-authenticated
 // admin UI (cookie auth, like every other admin page) can actually use it; the v1 endpoint's
 // own auth model isn't reachable from a normal page fetch.
-const ensureTable = async () => {
+const ensureTable = async () => runOnce('api.hr.employeeDocuments.ensureTable', async () => {
   await sequelize.query(`
     CREATE TABLE IF NOT EXISTS crm_hr_employee_documents (
       document_id CHAR(36) PRIMARY KEY,
@@ -25,7 +26,7 @@ const ensureTable = async () => {
       INDEX idx_hr_employee_documents_employee (employee_id)
     )
   `);
-};
+});
 
 export async function GET(request: NextRequest, context: RouteContext) {
   const auth = requireAuth(request, ['hr.view', 'hr.self']);

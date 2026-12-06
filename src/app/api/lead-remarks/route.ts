@@ -3,6 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { logLeadRemark } from '@/lib/leadRemarks';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { runOnce } from '@/lib/runOnce';
 
 let dbInitialized = false;
 
@@ -118,7 +119,13 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function getTableColumns(table: string): Promise<Set<string>> {
+// Column sets only change with a migration (followed by a restart), so they are
+// looked up once per process instead of on every request.
+function getTableColumns(table: string): Promise<Set<string>> {
+  return runOnce(`columns:${table}`, () => loadTableColumns(table));
+}
+
+async function loadTableColumns(table: string): Promise<Set<string>> {
   const rows = await sequelize.query<{ Field?: string }>(
     `SHOW COLUMNS FROM ${table}`,
     { type: QueryTypes.SELECT }

@@ -1,8 +1,9 @@
 import { CrmEmployer } from '@/models';
 import { createCrudHandlers } from '@/lib/apiCrud';
 import { sequelize } from '@/lib/sequelize';
+import { runOnce } from '@/lib/runOnce';
 
-const ensureEmployerTable = () =>
+const ensureEmployerTable = () => runOnce('api.employers.ensureEmployerTable', () =>
   sequelize.query(`
     CREATE TABLE IF NOT EXISTS crm_employer (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -17,7 +18,7 @@ const ensureEmployerTable = () =>
       created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       created_by INT NOT NULL DEFAULT 1
     )
-  `).then(() => undefined);
+  `).then(() => undefined));
 
 const handlers = createCrudHandlers({
   model: CrmEmployer,

@@ -3,11 +3,27 @@ import { verifyToken, type User } from '@/lib/auth';
 import { verifyClientToken } from '@/lib/clientAuth';
 import { checkLeadRecordAccess, checkOpportunityRecordAccess } from '@/lib/branchScopeGuard';
 import { readStoredFile } from '@/lib/storage';
+import { sequelize } from '@/lib/sequelize';
+import { QueryTypes } from 'sequelize';
 import { INLINE_TYPES } from '@/lib/fileType';
 
 export const runtime = 'nodejs';
 
 const notFound = () => NextResponse.json({ error: 'File not found' }, { status: 404 });
+
+const positiveId = (value: string | number | undefined | null) => {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+/** Looks up the opportunity a related row belongs to; null when it does not exist. */
+async function opportunityIdOf(sql: string, id: number): Promise<number | null> {
+  const [row] = await sequelize.query<{ opportunityId: number | null }>(sql, { replacements: { id }, type: QueryTypes.SELECT });
+  return positiveId(row?.opportunityId ?? null);
+}
+
+const canSeeOpportunity = async (user: User, opportunityId: number | null) =>
+  opportunityId !== null && !(await checkOpportunityRecordAccess(user, opportunityId));
 
 const hasAny = (user: User, permissions: string[]) =>
   user.permissions?.includes('all') || permissions.some((p) => user.permissions?.includes(p));
@@ -39,10 +55,38 @@ async function staffMayRead(user: User, segments: string[]): Promise<boolean> {
       const opportunityId = Number(a);
       return Number.isFinite(opportunityId) && opportunityId > 0 && !(await checkOpportunityRecordAccess(user, opportunityId));
     }
-    default:
-      // Handbook, event images, expense receipts, client-upload-portal files:
-      // any signed-in staff member (these used to be fully public URLs).
+    case 'evaluation-report-documents':
+    case 'evaluation-report':
+    case 'payment-proofs': {
+      // <area>/lead-<id>/... (uploaded from the lead wizards)
+      const leadId = positiveId(String(a || '').replace(/^lead-/, ''));
+      return leadId !== null && !(await checkLeadRecordAccess(user, leadId));
+    }
+    case 'opportunity-payment-receipts': {
+      // opportunity-payment-receipts/<paymentId>/<file>
+      const paymentId = positiveId(a);
+      return paymentId !== null && canSeeOpportunity(user, await opportunityIdOf(
+        'SELECT opportunityId FROM crm_opportunity_payments WHERE id = :id LIMIT 1', paymentId));
+    }
+    case 'client-documents': {
+      // client-documents/<upload portal id>/<file> (uploaded by the client via a portal link)
+      const portalId = positiveId(a);
+      return portalId !== null && canSeeOpportunity(user, await opportunityIdOf(
+        'SELECT opportunity_id AS opportunityId FROM crm_client_upload_portals WHERE id = :id LIMIT 1', portalId));
+    }
+    case 'hr-handbook':
+    case 'events':
+    case 'expenses':
+    case 'avatars':
+    case 'appointments':
+    case 'uploads':
+      // Shared, non-client material (handbook, event images, expense
+      // receipts, avatars, meeting proofs): any signed-in staff member.
       return true;
+    default:
+      // Unknown area: deny. A new upload folder must be added above with
+      // the rule for the record it belongs to.
+      return false;
   }
 }
 

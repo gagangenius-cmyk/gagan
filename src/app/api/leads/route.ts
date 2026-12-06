@@ -650,7 +650,7 @@ export async function POST(request: NextRequest) {
               pa_lname: '',
               lead_remark: typedRow['Lead Remark'] || typedRow['lead_remark'] || 'Imported from Excel',
               created: new Date(),
-              created_by: data.created_by || 1,
+              created_by: currentUser.id,
               alert: 0,
               area: '',
               transferred_remark_update: 0,

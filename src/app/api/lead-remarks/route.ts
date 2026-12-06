@@ -4,6 +4,7 @@ import { sequelize, connectDB } from '@/lib/sequelize';
 import { logLeadRemark } from '@/lib/leadRemarks';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { runOnce } from '@/lib/runOnce';
+import { checkLeadRecordAccess } from '@/lib/branchScopeGuard';
 
 let dbInitialized = false;
 
@@ -22,7 +23,9 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const leadId = Number(body.leadId ?? body.lead_id ?? body.lead);
-    const employeeId = Number(body.employeeId ?? body.emp ?? body.userId ?? 1);
+    // The author is always the signed-in user; a client-supplied employee id
+    // would let anyone post remarks under someone else's name.
+    const employeeId = auth.id;
     const remark = String(body.remark ?? body.notes ?? '').trim();
     const now = new Date();
 
@@ -44,6 +47,9 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const denied = await checkLeadRecordAccess(auth, leadId);
+    if (denied) return denied;
 
     const [recentDuplicate] = await sequelize.query<{ id: number }>(
       `SELECT id FROM crm_forum_leads_remarks

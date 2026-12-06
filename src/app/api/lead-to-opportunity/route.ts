@@ -370,7 +370,6 @@ export async function POST(request: NextRequest) {
             error: 'The submitted package amount does not match any fee package on file for this program. Select one of the available fee packages.',
             availablePackages: feePackages,
             submittedAmount: totalAmount,
-            _debug: { branchId, vatRate, requestedDiscount, preTaxAmount, preDiscountAmount },
           },
           { status: 422 }
         );

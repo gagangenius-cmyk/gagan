@@ -8,10 +8,27 @@ import { recordLeadAssignment } from '@/lib/leadRemarks';
 import { checkForDuplicate } from '@/lib/duplicateLeadCheck';
 import { buildDefaultLeadData, insertLeadRecord } from '@/lib/leadDefaults';
 import { captureError } from '@/lib/errorTracking';
+import { consumeRateLimit, getClientIp } from '@/lib/rateLimiter';
+import { guardIntakeRequest } from '@/lib/intakeGuard';
+
+const INTAKE_RATE_LIMIT = { windowMs: 10 * 60 * 1000, maxAttempts: 30 };
 
 export async function POST(request: NextRequest) {
   try {
-    const data = await request.json();
+    // Public webhook: throttle per source IP, cap the body and verify the
+    // caller (API key / Turnstile once configured - see src/lib/intakeGuard.ts).
+    const ip = getClientIp(request);
+    const rateLimit = await consumeRateLimit(`lead-intake:${ip}`, INTAKE_RATE_LIMIT);
+    if (!rateLimit.allowed) {
+      return NextResponse.json({ error: 'Too many submissions. Please try again later.' }, {
+        status: 429,
+        headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) },
+      });
+    }
+    const guard = await guardIntakeRequest(request, ip);
+    if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- free-form webhook payload
+    const data = guard.data as Record<string, any>;
     const requiredFields = ['name', 'email', 'phone'];
     for (const field of requiredFields) {
       if (!data[field]) {

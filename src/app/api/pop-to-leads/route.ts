@@ -7,17 +7,14 @@ import { resolveLeadReferenceId } from '@/lib/leadReferenceResolver';
 import { resolveBranchReference } from '@/lib/branchResolver';
 import { checkRateLimit, recordFailedAttempt, getClientIp } from '@/lib/rateLimiter';
 import { safeErrorMessage } from '@/lib/apiError';
+import { guardIntakeRequest, intakeCorsHeaders } from '@/lib/intakeGuard';
 
 // Public, unauthenticated intake endpoint (called cross-origin from the
 // marketing site) — throttle per source IP so it can't be used to flood the
 // leads table, since there's no auth to rate-limit by user.
 const INTAKE_RATE_LIMIT = { windowMs: 10 * 60 * 1000, maxAttempts: 20 };
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': process.env.POPTOLEAD_ALLOWED_ORIGIN || '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-api-key',
-};
+const corsHeaders = intakeCorsHeaders(null, process.env.POPTOLEAD_ALLOWED_ORIGIN);
 
 const json = (body: unknown, init?: ResponseInit) => (
   NextResponse.json(body, {
@@ -90,7 +87,9 @@ export async function POST(request: NextRequest) {
     }
     await recordFailedAttempt(rateLimitKey, INTAKE_RATE_LIMIT);
 
-    const data = await request.json() as Record<string, unknown>;
+    const guard = await guardIntakeRequest(request, getClientIp(request));
+    if (!guard.ok) return json({ success: false, error: guard.error }, { status: guard.status });
+    const data = guard.data;
 
     const fullName = readField(data, ['lastName', 'your-name', 'name', 'fullName']);
     const email = readField(data, ['email', 'your-email']);

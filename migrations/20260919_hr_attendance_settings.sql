@@ -20,7 +20,6 @@ CREATE TABLE IF NOT EXISTS crm_hr_attendance_settings (
 -- Seeds the explicit global default (Sunday-only) so the setting is visible
 -- to anyone browsing the table directly, rather than relying purely on
 -- application-code fallback logic for a row that doesn't exist yet.
-INSERT INTO crm_hr_attendance_settings (branch_id, weekly_off_days)
-VALUES (0, '0')
-AS new_row
-ON DUPLICATE KEY UPDATE weekly_off_days = crm_hr_attendance_settings.weekly_off_days;
+-- INSERT IGNORE keeps an existing row untouched (portable to MariaDB).
+INSERT IGNORE INTO crm_hr_attendance_settings (branch_id, weekly_off_days)
+VALUES (0, '0');

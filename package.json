@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:setup": "node scripts/setup-database.js",
+    "tenancy": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tenancy.ts",
+    "tenancy:baseline": "node scripts/dump-tenant-baseline.mjs",
     "db:migrate": "node scripts/setup-database.js",
     "db:seed:roles": "node scripts/seed-roles-permissions.js",
     "db:seed:sources": "node scripts/seed-sources.js",

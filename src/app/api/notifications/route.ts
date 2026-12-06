@@ -129,45 +129,9 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
-  const auth = requireAuth(request);
-  if (isAuthError(auth)) return auth;
-
-  try {
-    const body = await request.json();
-    const { userId, type, title, message, priority, relatedId, relatedType, link } = body;
-
-    if (!userId || !type || !title || !message) {
-      return NextResponse.json(
-        { error: 'Missing required fields: userId, type, title, message' },
-        { status: 400 }
-      );
-    }
-
-    const notification = await CrmcNotifications.create({
-      user_id: parseInt(userId),
-      type,
-      title,
-      message,
-      priority: priority || 'medium',
-      related_id: relatedId ?? null,
-      related_type: relatedType ?? null,
-      link: link ?? null
-    });
-
-    return NextResponse.json({
-      success: true,
-      notification
-    });
-
-  } catch (error) {
-    console.error('Error creating notification:', error);
-    return NextResponse.json(
-      { error: 'Failed to create notification' },
-      { status: 500 }
-    );
-  }
-}
+// No POST: notifications are created server-side only (src/lib/notify.ts).
+// A public POST let any signed-in user send any colleague a notification
+// with an arbitrary title, message and link (an in-app phishing channel).
 
 export async function PUT(request: NextRequest) {
   const auth = requireAuth(request);
@@ -198,7 +162,8 @@ export async function PUT(request: NextRequest) {
           where: {
             id: {
               [Op.in]: notificationIds
-            }
+            },
+            user_id: auth.id, // only the caller's own notifications
           }
         });
         return NextResponse.json({
@@ -216,7 +181,8 @@ export async function PUT(request: NextRequest) {
       where: {
         id: {
           [Op.in]: notificationIds
-        }
+        },
+        user_id: auth.id, // only the caller's own notifications
       }
     });
 

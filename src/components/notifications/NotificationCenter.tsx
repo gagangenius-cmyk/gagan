@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPusherClient, notificationChannelName, type NotificationPushPayload } from '@/lib/pusherClient';
+import { useSmartPolling } from '@/hooks/useSmartPolling';
 
 interface Notification {
   id: number;
@@ -114,14 +115,15 @@ export default function NotificationCenter() {
 
     fetchNotifications();
     fetchUpcomingReminders();
-
-    const interval = window.setInterval(() => {
-      fetchNotifications();
-      fetchUpcomingReminders();
-    }, 30000);
-
-    return () => window.clearInterval(interval);
   }, [userId]);
+
+  // Reminders are time-based (no push), so keep a modest cadence; new
+  // notifications themselves arrive via Pusher below.
+  useSmartPolling(() => Promise.all([fetchNotifications(), fetchUpcomingReminders()]), {
+    intervalMs: 30_000,
+    realtimeIntervalMs: 120_000,
+    enabled: Boolean(userId),
+  });
 
   // Live push on top of the poll above — when Pusher is configured, a new
   // notification arrives here the instant it's created (see the afterCreate

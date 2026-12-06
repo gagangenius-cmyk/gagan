@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Send, MessageSquare } from 'lucide-react';
 import { getPusherClient, chatChannelName, type ChatPushMessage } from '@/lib/pusherClient';
+import { useSmartPolling } from '@/hooks/useSmartPolling';
 
 interface ChatMessage {
   id: number;
@@ -49,9 +50,8 @@ export default function ClientChatPanel({ leadId, opportunityId }: ClientChatPan
 
   useEffect(() => {
     load();
-    const interval = window.setInterval(() => load(true), POLL_INTERVAL_MS);
-    return () => window.clearInterval(interval);
   }, [load]);
+  useSmartPolling(() => load(true), { intervalMs: POLL_INTERVAL_MS, realtimeIntervalMs: 60_000 });
 
   // Live push on top of the poll above — when configured, new messages
   // arrive here the instant the other side sends, instead of waiting for

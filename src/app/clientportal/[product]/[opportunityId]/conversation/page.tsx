@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Loader2, Send } from 'lucide-react';
 import { getPusherClient, chatChannelName, type ChatPushMessage } from '@/lib/pusherClient';
+import { useSmartPolling } from '@/hooks/useSmartPolling';
 
 interface Message {
   id: number;
@@ -34,11 +35,10 @@ export default function ConversationPage() {
   useEffect(() => {
     setIsLoading(true);
     load().finally(() => setIsLoading(false));
-
-    const interval = window.setInterval(load, POLL_INTERVAL_MS);
-    return () => window.clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.opportunityId]);
+
+  useSmartPolling(load, { intervalMs: POLL_INTERVAL_MS, realtimeIntervalMs: 60_000, enabled: Boolean(params.opportunityId) });
 
   useEffect(() => {
     const pusher = getPusherClient();

@@ -120,8 +120,10 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
       }
     };
     load();
-    const interval = setInterval(load, 120_000);
-    return () => { cancelled = true; clearInterval(interval); };
+    const onVisible = () => { if (document.visibilityState === 'visible') load(); };
+    const interval = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 120_000);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { cancelled = true; clearInterval(interval); document.removeEventListener('visibilitychange', onVisible); };
   }, [canSeeOpsAssignments]);
 
   // FOE/CEO "Counselor Workload" sidebar — real-time assigned-lead counts per
@@ -147,7 +149,7 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
       }
     };
     load();
-    const interval = setInterval(load, 120_000);
+    const interval = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 120_000);
     return () => { cancelled = true; clearInterval(interval); };
   }, [canSeeFoeWorkload, foeWorkloadPeriod]);
 

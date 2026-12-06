@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useSortableData, SortableTh } from '@/components/ui/sortable-th';
+import { useSmartPolling } from '@/hooks/useSmartPolling';
 import {
   Activity, AlertCircle, CheckCircle, Clock, Users, Target,
   RefreshCw, Bell, Calendar, TrendingUp, AlertTriangle, UserCheck,
@@ -173,11 +174,7 @@ export default function ActivityMonitor() {
     load();
   }, [load]);
 
-  useEffect(() => {
-    if (!autoRefresh) return;
-    const id = setInterval(load, 30000); // refresh every 30s
-    return () => clearInterval(id);
-  }, [autoRefresh, load]);
+  useSmartPolling(load, { intervalMs: 30_000, enabled: autoRefresh });
 
   if (loading) {
     return (

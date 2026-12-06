@@ -62,11 +62,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.location.href = '/login';
     };
 
+    const pathOf = (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      return new URL(url, window.location.origin).pathname;
+    };
+    // Endpoints whose 401 means "wrong credentials", not "session expired".
+    const isAuthEndpoint = (input: RequestInfo | URL) => pathOf(input).startsWith('/api/auth/');
+
+    // The access token lives 15 minutes (src/lib/sessions.ts). On a 401 we
+    // trade the refresh-token cookie for a new one - once, shared by every
+    // request that failed at the same moment - and replay the request.
+    let refreshing: Promise<boolean> | null = null;
+    const refreshSession = () => {
+      if (!refreshing) {
+        refreshing = originalFetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
+          .then(async (res) => {
+            if (!res.ok) return false;
+            const data = await res.json().catch(() => null);
+            if (data?.user) {
+              // Pick up role/permission changes made since sign-in.
+              setUser((previous) => {
+                const next = { ...(previous || {}), ...data.user } as User;
+                localStorage.setItem('user', JSON.stringify(next));
+                return next;
+              });
+            }
+            return true;
+          })
+          .catch(() => false)
+          .finally(() => {
+            setTimeout(() => { refreshing = null; }, 1000);
+          });
+      }
+      return refreshing;
+    };
+
     const authAwareFetch: typeof window.fetch = async (input, init) => {
       const response = await originalFetch(input, init);
-      if (response.status === 401 && shouldRedirectForAuthFailure(input)) {
-        redirectToLogin();
+      if (response.status !== 401 || !shouldRedirectForAuthFailure(input) || isAuthEndpoint(input)) {
+        return response;
       }
+      if (await refreshSession()) {
+        // A Request object's body can only be read once; replay plain calls only.
+        return input instanceof Request ? response : originalFetch(input, init);
+      }
+      redirectToLogin();
       return response;
     };
 

@@ -1,25 +1,15 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
+import { REFRESH_COOKIE, clearSessionCookies, revokeSessionByRefreshToken } from '@/lib/sessions'
 
-export async function POST() {
+export async function POST(request: NextRequest) {
+  const response = NextResponse.json({ message: 'Logout successful' })
+  // Always clear the cookies, even if revoking the server-side session fails.
+  clearSessionCookies(response)
   try {
-    const response = NextResponse.json({
-      message: 'Logout successful'
-    })
-
-    // Clear the auth token cookie
-    response.cookies.set('auth-token', '', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 0
-    })
-
-    return response
+    const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value
+    if (refreshToken) await revokeSessionByRefreshToken(refreshToken, 'logout')
   } catch (error) {
-    console.error('Logout error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    console.error('Logout session revoke error:', error)
   }
+  return response
 }

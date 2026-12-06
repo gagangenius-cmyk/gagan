@@ -3,6 +3,7 @@ import { verifyMfaPendingToken, buildAuthSessionForEmployeeId } from '@/lib/auth
 import { verifyLoginCode } from '@/lib/mfa';
 import { checkRateLimit, recordFailedAttempt, clearRateLimit, getClientIp } from '@/lib/rateLimiter';
 import { captureError } from '@/lib/errorTracking';
+import { startStaffSession } from '@/lib/staffSession';
 
 // Second step of login for MFA-enrolled employees (see /api/auth/login,
 // which withholds the real auth-token cookie and issues a 5-minute
@@ -68,12 +69,8 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    response.cookies.set('auth-token', authUser.token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60,
-    });
+    // 15-minute access token + rotating refresh token (src/lib/sessions.ts).
+    await startStaffSession(request, response, authUser);
     response.cookies.set('mfa-pending-token', '', { httpOnly: true, maxAge: 0 });
 
     return response;

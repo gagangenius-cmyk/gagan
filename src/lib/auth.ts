@@ -5,6 +5,7 @@ import { CrmEmployee, CrmRole } from '../models'
 import { sequelize } from './sequelize'
 import { getModulePermissionsForRole } from './modulePermissions'
 import { getJwtSecret } from './jwtSecret'
+import { ACCESS_TOKEN_TTL_SECONDS } from './sessions'
 
 const JWT_SECRET = getJwtSecret()
 
@@ -22,6 +23,8 @@ export interface User {
   wfh: number
   permissions: string[]
   mustChangePassword?: boolean
+  /** Server-side session id (crm_auth_sessions.id); see src/lib/sessions.ts. */
+  sid?: string
 }
 
 export interface AuthUser extends User {
@@ -49,9 +52,12 @@ export async function verifyPassword(password: string, hashedPassword: string): 
   return bcrypt.compare(password, hashedPassword)
 }
 
-export function generateToken(user: User): string {
+// Access token: short-lived on purpose (see src/lib/sessions.ts) - it is
+// renewed through the refresh token, which re-reads status and permissions.
+export function generateToken(user: User, sessionId?: string): string {
   return jwt.sign(
     {
+      ...(sessionId ? { sid: sessionId } : {}),
       id: user.id,
       email: user.email,
       cemail: user.cemail,
@@ -65,7 +71,7 @@ export function generateToken(user: User): string {
       permissions: user.permissions
     },
     JWT_SECRET,
-    { expiresIn: '24h', algorithm: 'HS256' }
+    { expiresIn: ACCESS_TOKEN_TTL_SECONDS, algorithm: 'HS256' }
   )
 }
 

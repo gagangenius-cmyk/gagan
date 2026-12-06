@@ -5,6 +5,7 @@ import { verifyPassword, hashPassword } from '@/lib/auth';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { checkRateLimit, recordFailedAttempt, clearRateLimit } from '@/lib/rateLimiter';
 import { HRService } from '@/services/hr-service';
+import { revokeAllSessionsForEmployee } from '@/lib/sessions';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -53,6 +54,8 @@ export async function POST(request: NextRequest) {
     'UPDATE crm_employee SET password = :newHash, must_change_password = 0 WHERE id = :userId',
     { replacements: { newHash, userId: currentUser.id } }
   );
+  // Sign out every other device; the current session stays signed in.
+  await revokeAllSessionsForEmployee(currentUser.id, 'password_change', currentUser.sid);
 
   return NextResponse.json({ success: true });
 }

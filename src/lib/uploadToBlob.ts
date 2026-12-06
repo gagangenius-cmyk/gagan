@@ -19,7 +19,24 @@ export type UploadedFile = {
   size: number;
 };
 
-export function uploadFileToBlob(
+export async function uploadFileToBlob(
+  file: File,
+  pathname: string,
+  onProgress?: (percentage: number) => void,
+): Promise<UploadedFile> {
+  try {
+    return await sendUpload(file, pathname, onProgress);
+  } catch (error) {
+    // XHR bypasses the fetch wrapper's session refresh: renew once and retry.
+    if ((error as { status?: number }).status === 401) {
+      const refreshed = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' });
+      if (refreshed.ok) return sendUpload(file, pathname, onProgress);
+    }
+    throw error;
+  }
+}
+
+function sendUpload(
   file: File,
   pathname: string,
   onProgress?: (percentage: number) => void,
@@ -44,7 +61,7 @@ export function uploadFileToBlob(
         onProgress?.(100);
         resolve(body as UploadedFile);
       } else {
-        reject(new Error(body.error || `Upload failed (${xhr.status})`));
+        reject(Object.assign(new Error(body.error || `Upload failed (${xhr.status})`), { status: xhr.status }));
       }
     };
     xhr.onerror = () => reject(new Error('Upload failed: network error'));

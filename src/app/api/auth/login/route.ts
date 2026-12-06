@@ -3,6 +3,7 @@ import { authenticateUser, generateMfaPendingToken } from '@/lib/auth';
 import { checkRateLimit, recordFailedAttempt, clearRateLimit, getClientIp } from '@/lib/rateLimiter';
 import { isMfaEnabled } from '@/lib/mfa';
 import { captureError } from '@/lib/errorTracking';
+import { startStaffSession } from '@/lib/staffSession';
 
 export async function POST(request: NextRequest) {
   try {
@@ -79,13 +80,8 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Set token in HTTP-only cookie
-    response.cookies.set('auth-token', authUser.token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60, // 24 hours
-    });
+    // 15-minute access token + rotating refresh token (src/lib/sessions.ts).
+    await startStaffSession(request, response, authUser);
 
     return response;
   } catch (error) {

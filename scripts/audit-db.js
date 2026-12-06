@@ -1,6 +1,13 @@
 const mysql = require('mysql2/promise');
 
-const databaseUrl = 'mysql://dmconsultant_dm_next:Demo2026DMNEXT@187.127.123.60:3306/dmconsultant_dm_next';
+require('dotenv').config();
+
+// Never hardcode credentials here: read the connection string from the environment.
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) {
+  console.error('DATABASE_URL is not set (see .env.example).');
+  process.exit(1);
+}
 const parsedUrl = new URL(databaseUrl);
 const database = parsedUrl.pathname.replace(/^\//, '');
 

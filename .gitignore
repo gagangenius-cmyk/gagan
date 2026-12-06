@@ -47,3 +47,15 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# database exports (never commit dumps)
+/dmconsultant_*.sql
+/*dump*.sql
+
+# local logs / build output (may contain tokens, SQL errors, PII)
+*.log
+/errors.txt
+/build_*.txt
+
+# generated documents must never be served from public/
+/public/generated-documents

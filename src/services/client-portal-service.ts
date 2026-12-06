@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { escapeHtml } from '@/lib/html';
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { hashPassword, verifyPassword } from '@/lib/auth';
@@ -171,10 +172,11 @@ export class ClientPortalService {
     if (!lead) throw new Error('This client is not fully verified yet — compliance and accounts approval are both required first');
     if (!lead.email) throw new Error('This lead has no email on file to send credentials to');
 
-    const existing = await this.getCredentialDetails(leadId);
-    if (existing?.temporaryPassword) return existing;
-
-    const tempPassword = crypto.randomBytes(6).toString('base64url');
+    // The temporary password is shown to staff/emailed to the client exactly
+    // once and is never stored in plaintext - only its bcrypt hash. Calling
+    // this again issues a fresh temporary password (must_change_password stays
+    // true), which is how staff re-send access if the first one was lost.
+    const tempPassword = crypto.randomBytes(9).toString('base64url');
     const passwordHash = await hashPassword(tempPassword);
     const credentialId = crypto.randomUUID();
 
@@ -184,26 +186,26 @@ export class ClientPortalService {
           client_credential_id, lead_id, email, password_hash, must_change_password,
           temporary_password, status, generated_by, generated_at
         ) VALUES (
-          :credentialId, :leadId, :email, :passwordHash, true, :tempPassword, 'active', :generatedBy, NOW()
+          :credentialId, :leadId, :email, :passwordHash, true, NULL, 'active', :generatedBy, NOW()
         )
         ON DUPLICATE KEY UPDATE
           email = VALUES(email),
           password_hash = VALUES(password_hash),
-          temporary_password = VALUES(temporary_password),
+          temporary_password = NULL,
           must_change_password = true,
           status = 'active',
           generated_by = VALUES(generated_by),
           generated_at = NOW()
       `,
-      { replacements: { credentialId, leadId, email: lead.email, passwordHash, tempPassword, generatedBy } }
+      { replacements: { credentialId, leadId, email: lead.email, passwordHash, generatedBy } }
     );
 
     await sendClientEmail(
       lead.email,
       'Your DM Client Portal access is ready',
-      `<p>Dear ${lead.fname || 'Client'},</p>
+      `<p>Dear ${escapeHtml(lead.fname || 'Client')},</p>
        <p>Your client portal account has been created. Sign in at <strong>/clientportal/login</strong> with:</p>
-       <p>Username: <strong>${lead.email}</strong><br/>Temporary password: <strong>${tempPassword}</strong></p>
+       <p>Username: <strong>${escapeHtml(lead.email)}</strong><br/>Temporary password: <strong>${escapeHtml(tempPassword)}</strong></p>
        <p>After sign-in you will go directly to your verified client dashboard.</p>`
     );
 
@@ -217,22 +219,22 @@ export class ClientPortalService {
 
     const [credential] = await sequelize.query<{
       email: string;
-      temporary_password: string | null;
       generated_at: string | null;
       status: string;
     }>(
-      `SELECT email, temporary_password, generated_at, status
+      `SELECT email, generated_at, status
        FROM crm_client_credentials
        WHERE lead_id = :leadId AND status = 'active'
        LIMIT 1`,
       { replacements: { leadId }, type: QueryTypes.SELECT }
     );
 
-    if (!credential?.temporary_password) return null;
+    if (!credential) return null;
     return {
       lead_id: leadId,
       email: credential.email || lead.email,
-      temporaryPassword: credential.temporary_password || '',
+      // Never stored, so never retrievable: issue a new one to re-send access.
+      temporaryPassword: '',
       generatedAt: credential.generated_at,
       status: credential.status,
     };

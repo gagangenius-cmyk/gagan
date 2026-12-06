@@ -20,9 +20,9 @@ const handlers = createCrudHandlers({
     if (status === 'checkedin') return { checkin: 1, checkout: 0 };
     return {};
   },
-  defaults: (body) => ({
-    created: body.created || new Date(),
-    created_by: body.created_by || 1,
+  defaults: (body, auth) => ({
+    created: new Date(),
+    created_by: Number(auth?.id) || 1,
   }),
   before: ensureAttendanceTable,
   // crm_employee_attendance has no branch column of its own (only emp_id), so

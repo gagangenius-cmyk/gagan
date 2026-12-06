@@ -17,10 +17,15 @@ const handlers = createCrudHandlers({
     status: 'status',
     verification: 'verify',
   },
-  defaults: (body) => ({
-    created: body.created || new Date(),
-    token_validity:
-      body.token_validity || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+  // Previously unset, so ANY logged-in user could create/update client
+  // records (including portal credential columns) - gate like the page is.
+  requiredPermissions: ['clients.view'],
+  writePermissions: ['clients.create', 'clients.update'],
+  // Portal access is managed through the client-portal credential flow only.
+  readOnlyFields: ['verify', 'accept'],
+  defaults: () => ({
+    created: new Date(),
+    token_validity: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
   }),
 });
 

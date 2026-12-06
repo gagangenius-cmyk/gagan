@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
-import { getRecordVisibilityScope } from '@/lib/roleChecks';
+import { checkLeadRecordAccess } from '@/lib/branchScopeGuard';
 
 let dbInitialized = false;
 
@@ -34,32 +34,8 @@ export async function GET(
     // appointment/follow-up/remark history just by knowing a lead ID - this
     // route previously had no ownership check at all (see the leaked AUH
     // appointment surfaced to a Dubai branch manager via this endpoint).
-    const scope = getRecordVisibilityScope(auth);
-    if (scope !== 'all') {
-      const [leadRow] = await sequelize.query<{ branch: number | null; region: number | null; assignTo: number | null; Counsilor: number | null }>(`
-        SELECT branch, region, assignTo, Counsilor
-        FROM crm_forum_leads
-        WHERE id = :leadId
-        LIMIT 1
-      `, {
-        replacements: { leadId },
-        type: QueryTypes.SELECT
-      });
-
-      if (!leadRow) {
-        return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
-      }
-
-      const allowed = scope === 'branch'
-        ? Number(leadRow.branch) === Number(auth.branch)
-        : scope === 'region'
-          ? Number(leadRow.region) === Number(auth.region)
-          : Number(leadRow.Counsilor) === Number(auth.id) || Number(leadRow.assignTo) === Number(auth.id);
-
-      if (!allowed) {
-        return NextResponse.json({ error: 'You do not have access to this lead' }, { status: 403 });
-      }
-    }
+    const accessError = await checkLeadRecordAccess(auth, leadId);
+    if (accessError) return accessError;
 
     const { searchParams } = new URL(request.url);
     // Callers that only need one section (e.g. the opportunity flow's remarks

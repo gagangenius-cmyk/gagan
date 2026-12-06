@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyToken } from '@/lib/auth';
+import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { testCrmDelivery } from '@/lib/meta/crm-delivery';
 
 export async function POST(request: NextRequest) {
-  const token =
-    request.cookies.get('auth-token')?.value ||
-    request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  const cu = token ? verifyToken(token) : null;
-  if (!cu) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const cu = requireAuth(request, ['admin.access', 'marketing.manage']);
+  if (isAuthError(cu)) return cu;
 
   // Only admins (role 1) or high-privilege users should trigger test delivery
   if (cu.role !== 1 && !cu.permissions?.includes('all') && !cu.permissions?.includes('admin.access')) {

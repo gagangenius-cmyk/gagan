@@ -22,7 +22,7 @@ const handlers = createCrudHandlers({
     return { branch: auth.branch || 0 };
   },
   defaults: (body) => ({
-    created: body.created || new Date(),
+    created: new Date(),
   }),
 });
 

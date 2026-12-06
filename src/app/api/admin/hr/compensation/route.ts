@@ -7,6 +7,13 @@ export async function GET(request: NextRequest) {
   if (isAuthError(auth)) return auth;
   const employeeId = new URL(request.url).searchParams.get('employee_id');
   if (!employeeId) return NextResponse.json({ error: 'employee_id is required' }, { status: 400 });
+  // requireAuth matches permissions with OR, so an hr.self-only caller passes
+  // the check above. hr.self means "my own record only" (same boundary as
+  // /api/admin/hr/payslips): never return another employee's salary/IBAN.
+  const canSeeOthers = ['all', 'hr.view', 'hr.payroll'].some((p) => auth.permissions?.includes(p));
+  if (!canSeeOthers && employeeId !== String(auth.id)) {
+    return NextResponse.json({ error: 'You can only view your own compensation' }, { status: 403 });
+  }
   try {
     const compensation = await HRService.getCompensation(employeeId);
     const employee = await HRService.getEmployeeById(Number(employeeId));

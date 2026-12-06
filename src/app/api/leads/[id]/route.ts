@@ -3,6 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isFoeOrBranchManagerOrCeo, isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
+import { checkLeadRecordAccess } from '@/lib/branchScopeGuard';
 import { logLeadRemark } from '@/lib/leadRemarks';
 import { resolveLeadReferenceId } from '@/lib/leadReferenceResolver';
 import { resolveBranchReference } from '@/lib/branchResolver';
@@ -298,6 +299,9 @@ export async function GET(
   try {
     await ensureDBConnection();
     const { id } = await params;
+    if (!Number(id)) return NextResponse.json({ error: 'Invalid lead id' }, { status: 400 });
+    const accessError = await checkLeadRecordAccess(auth, Number(id));
+    if (accessError) return accessError;
     const lead = await fetchLead(id);
 
     if (!lead) {
@@ -321,6 +325,9 @@ export async function PUT(
     await ensureDBConnection();
     await ensureClientActualNameColumn();
     const { id } = await params;
+    if (!Number(id)) return NextResponse.json({ error: 'Invalid lead id' }, { status: 400 });
+    const accessError = await checkLeadRecordAccess(auth, Number(id));
+    if (accessError) return accessError;
     const data = await request.json();
 
     const validationErrors = validateLeadUpdate(data);

@@ -14,6 +14,13 @@ const handlers = createCrudHandlers({
   // GET/POST/PUT all shared the same list, so a view-only role could create
   // or overwrite leads through this endpoint.
   writePermissions: ['leads.create', 'leads.update'],
+  // Payment amounts and conversion state have dedicated, permission-checked
+  // flows (receipts, payment verification, lead-to-opportunity); never let a
+  // generic lead edit overwrite them.
+  readOnlyFields: [
+    'payTotal', 'discount', 'paidYet', 'payBalance', 'demandAmt',
+    'opportunity_id', 'opportunity_status', 'conversion_date',
+  ],
   // This is a generic admin CRUD wrapper duplicating /api/leads's own
   // scoping (which has no live frontend caller of its own, but is directly
   // callable) - CEO sees everything, Branch Manager their own branch,
@@ -36,9 +43,9 @@ const handlers = createCrudHandlers({
     'type', 'created', 'created_by', 'lead_quality', 'lead_date',
     'opportunity_id', 'opportunity_status', 'conversion_date'
   ],
-  defaults: (body) => ({
-    created: body.created || new Date(),
-    created_by: body.created_by || 1,
+  defaults: (body, auth) => ({
+    created: new Date(),
+    created_by: Number(auth?.id) || 1,
     status_date: body.status_date || new Date(),
     lead_date: body.lead_date || new Date(),
   }),

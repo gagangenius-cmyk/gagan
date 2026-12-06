@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { getJwtSecret } from '@/lib/jwtSecret';
 import path from 'path';
 import { mkdir, writeFile } from 'fs/promises';
 import { put } from '@vercel/blob';
@@ -53,7 +54,9 @@ type StoredDocument = {
 // src/app/api/generated-documents/[...path]/route.ts.
 const storageRoot = path.join(process.cwd(), 'private-storage', 'generated-documents');
 const publicBaseUrl = process.env.APP_URL || 'http://localhost:3000';
-const signingSecret = process.env.DOCUMENT_SIGNING_SECRET || process.env.JWT_SECRET || 'local-document-secret';
+// No hardcoded fallback: a known literal would let anyone forge download links.
+// getJwtSecret() refuses to run in production without JWT_SECRET.
+const signingSecret = process.env.DOCUMENT_SIGNING_SECRET || getJwtSecret();
 
 const escapePdfText = (value: string) => value.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 

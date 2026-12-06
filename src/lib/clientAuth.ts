@@ -11,13 +11,13 @@ export interface ClientPrincipal {
 }
 
 export function generateClientToken(payload: Omit<ClientPrincipal, 'principalType'>): string {
-  return jwt.sign({ ...payload, principalType: 'client' }, JWT_SECRET, { expiresIn: '12h' });
+  return jwt.sign({ ...payload, principalType: 'client' }, JWT_SECRET, { expiresIn: '12h', algorithm: 'HS256' });
 }
 
 export function verifyClientToken(token: string): ClientPrincipal | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as ClientPrincipal;
-    return decoded.principalType === 'client' ? decoded : null;
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as ClientPrincipal;
+    return decoded.principalType === 'client' && Number.isFinite(Number(decoded.leadId)) ? decoded : null;
   } catch {
     return null;
   }

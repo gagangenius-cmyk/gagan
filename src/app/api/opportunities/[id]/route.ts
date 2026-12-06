@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sequelize } from '@/lib/sequelize';
-import { verifyToken } from '@/lib/auth';
 import { isCeo, isBranchManagerOrCeo } from '@/lib/roleChecks';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { checkOpportunityRecordAccess } from '@/lib/branchScopeGuard';
 import { isFinanceAndComplianceApproved, APPROVAL_REQUIRED_ERROR } from '@/lib/opportunityApprovalGate';
 
 async function createClientIfMissing(leadId: number, userId: number | null) {
@@ -82,6 +82,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       );
     }
 
+    const accessError = await checkOpportunityRecordAccess(auth, Number(opportunityId));
+    if (accessError) return accessError;
+
     // Get opportunity details
     const [opportunityResult] = await sequelize.query(`
       SELECT o.*, 
@@ -145,7 +148,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const auth = requireAuth(request, ['leads.view', 'leads.update']);
+    const auth = requireAuth(request, ['leads.update']);
     if (isAuthError(auth)) return auth;
 
     const { id: opportunityId } = await params;
@@ -157,6 +160,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         { status: 400 }
       );
     }
+
+    const accessError = await checkOpportunityRecordAccess(auth, Number(opportunityId));
+    if (accessError) return accessError;
 
     const actualValue = body.actualValue === undefined ? undefined : Number(body.actualValue);
     const probability = body.probability === undefined ? undefined : Number(body.probability);
@@ -305,10 +311,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = request.cookies.get('auth-token')?.value
-      || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-    const currentUser = token ? verifyToken(token) : null;
-    if (!currentUser || !isCeo(currentUser)) {
+    const currentUser = requireAuth(request);
+    if (isAuthError(currentUser)) return currentUser;
+    if (!isCeo(currentUser)) {
       return NextResponse.json({ error: 'Only the CEO can delete records' }, { status: 403 });
     }
 

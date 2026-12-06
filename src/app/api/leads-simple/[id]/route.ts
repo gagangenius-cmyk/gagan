@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sequelize } from '@/lib/sequelize';
 import { QueryTypes } from 'sequelize';
-import { verifyToken } from '@/lib/auth';
+import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { checkLeadRecordAccess } from '@/lib/branchScopeGuard';
 import { isCeo } from '@/lib/roleChecks';
+
+// Payment amounts are only changed by finance/payments staff; the lead edit
+// form in LeadManagement.tsx never sends them, so counselors are unaffected.
+const FINANCIAL_FIELDS = ['payTotal', 'discount', 'paidYet', 'payBalance'] as const;
+const FINANCIAL_PERMISSIONS = ['all', 'finance.manage', 'payments.update'];
+const canEditLeadFinancials = (permissions: string[] | undefined) =>
+  FINANCIAL_PERMISSIONS.some((p) => permissions?.includes(p));
 
 const ALLOWED_FIELDS = new Set([
   'status', 'priority', 'lead_quality', 'assignTo', 'branch', 'region',
@@ -17,16 +25,15 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const token = request.cookies.get('auth-token')?.value
-      || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-    const currentUser = token ? verifyToken(token) : null;
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Authentication is required' }, { status: 401 });
-    }
+    const currentUser = requireAuth(request, ['leads.view']);
+    if (isAuthError(currentUser)) return currentUser;
 
     const { id: idParam } = await params;
     const id = parseInt(idParam, 10);
     if (!id) return NextResponse.json({ error: 'Invalid ID' }, { status: 400 });
+
+    const accessError = await checkLeadRecordAccess(currentUser, id);
+    if (accessError) return accessError;
 
     const [lead] = await sequelize.query(
       'SELECT * FROM crm_forum_leads WHERE id = ? LIMIT 1',
@@ -46,16 +53,15 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const token = request.cookies.get('auth-token')?.value
-      || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-    const currentUser = token ? verifyToken(token) : null;
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Authentication is required' }, { status: 401 });
-    }
+    const currentUser = requireAuth(request, ['leads.update']);
+    if (isAuthError(currentUser)) return currentUser;
 
     const { id: idParam } = await params;
     const id = parseInt(idParam, 10);
     if (!id) return NextResponse.json({ error: 'Invalid ID' }, { status: 400 });
+
+    const accessError = await checkLeadRecordAccess(currentUser, id);
+    if (accessError) return accessError;
 
     const body = await request.json();
 
@@ -78,7 +84,10 @@ export async function PUT(
       return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
     }
 
-    const hasFinancialUpdate = ['payTotal', 'discount', 'paidYet'].some((field) => updates[field] !== undefined);
+    const hasFinancialUpdate = FINANCIAL_FIELDS.some((field) => updates[field] !== undefined);
+    if (hasFinancialUpdate && !canEditLeadFinancials(currentUser.permissions)) {
+      return NextResponse.json({ error: 'You do not have permission to change payment amounts' }, { status: 403 });
+    }
     if (hasFinancialUpdate) {
       const total = Number(updates.payTotal ?? existing.payTotal ?? 0);
       const discount = Number(updates.discount ?? existing.discount ?? 0);
@@ -114,10 +123,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const token = request.cookies.get('auth-token')?.value
-      || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-    const currentUser = token ? verifyToken(token) : null;
-    if (!currentUser || !isCeo(currentUser)) {
+    const currentUser = requireAuth(request);
+    if (isAuthError(currentUser)) return currentUser;
+    if (!isCeo(currentUser)) {
       return NextResponse.json({ error: 'Only the CEO can delete records' }, { status: 403 });
     }
 

@@ -29,9 +29,9 @@ const handlers = createCrudHandlers({
   // already a real permission key (scripts/seed-roles-permissions.js) held
   // by CEO/Director of Sales, it just was never enforced here.
   requiredPermissions: ['employers.manage'],
-  defaults: (body) => ({
-    created: body.created || new Date(),
-    created_by: body.created_by || 1,
+  defaults: (body, auth) => ({
+    created: new Date(),
+    created_by: Number(auth?.id) || 1,
   }),
   before: ensureEmployerTable,
 });

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { ClientPortalService } from '@/services/client-portal-service';
-import { checkLeadBranchScope } from '@/lib/branchScopeGuard';
+import { checkLeadBranchScope, checkLeadRecordAccess } from '@/lib/branchScopeGuard';
 
 type Context = { params: Promise<{ leadId: string }> };
 
@@ -12,6 +12,9 @@ export async function GET(request: NextRequest, { params }: Context) {
   try {
     const leadId = Number((await params).leadId);
     if (!Number.isFinite(leadId)) return NextResponse.json({ error: 'Invalid lead id' }, { status: 400 });
+
+    const accessError = await checkLeadRecordAccess(auth, leadId);
+    if (accessError) return accessError;
 
     const result = await ClientPortalService.getCredentialDetails(leadId);
     return NextResponse.json({
@@ -35,14 +38,16 @@ export async function GET(request: NextRequest, { params }: Context) {
 // re-derives compliance/finance approval itself - this cannot be bypassed by a
 // direct API call with a client-supplied "it's approved" flag.
 export async function POST(request: NextRequest, { params }: Context) {
-  const auth = requireAuth(request, ['clients.update', 'clients.view']);
+  // clients.update only: requireAuth OR-matches, so including clients.view
+  // here let view-only users issue portal credentials.
+  const auth = requireAuth(request, ['clients.update']);
   if (isAuthError(auth)) return auth;
 
   try {
     const leadId = Number((await params).leadId);
     if (!Number.isFinite(leadId)) return NextResponse.json({ error: 'Invalid lead id' }, { status: 400 });
 
-    const scopeError = await checkLeadBranchScope(auth, leadId);
+    const scopeError = await checkLeadBranchScope(auth, leadId) || await checkLeadRecordAccess(auth, leadId);
     if (scopeError) return scopeError;
 
     const result = await ClientPortalService.generateCredentials(leadId, String(auth.id));

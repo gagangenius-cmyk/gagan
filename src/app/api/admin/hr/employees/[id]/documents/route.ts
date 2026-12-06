@@ -31,6 +31,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
   const auth = requireAuth(request, ['hr.view', 'hr.self']);
   if (isAuthError(auth)) return auth;
   const { id } = await context.params;
+  // hr.self-only callers may list their own documents only (passport/ID scans).
+  const canSeeOthers = ['all', 'hr.view'].some((p) => auth.permissions?.includes(p));
+  if (!canSeeOthers && id !== String(auth.id)) {
+    return NextResponse.json({ error: 'You can only view your own documents' }, { status: 403 });
+  }
   await ensureTable();
   const documents = await sequelize.query(
     `SELECT document_id, employee_id, document_type, document_url, expiry_date, notes, created_at

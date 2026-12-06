@@ -36,6 +36,14 @@ const hasPermission = (user: User, permissions: string[]) => (
 const requirePermission = (user: User, permissions: string[]) => {
   if (!hasPermission(user, permissions)) throw new Error('FORBIDDEN');
 };
+// permissions are OR-matched, so an hr.self-only caller passes requirePermission
+// on self-service endpoints. hr.self means "my own record only": resolve the
+// employee id to the caller's own unless they hold a privileged permission.
+const resolveSelfEmployeeId = (user: User, requestedId: string | undefined, privileged: string[]) => {
+  if (hasPermission(user, privileged)) return requestedId;
+  if (requestedId && requestedId !== String(user.id)) throw new Error('FORBIDDEN');
+  return String(user.id);
+};
 const parseJsonArray = (value: unknown) => {
   if (Array.isArray(value)) return value;
   if (typeof value !== 'string' || !value.trim()) return [];
@@ -198,7 +206,7 @@ async function handleGet({ user, path, searchParams }: HandlerContext) {
   if (joined === 'hr/leaves') {
     requirePermission(user, ['hr.view', 'hr.self']);
     const requests = await HRService.listLeaveManagementRequests({
-      employeeId: searchParams.get('employee_id') || undefined,
+      employeeId: resolveSelfEmployeeId(user, searchParams.get('employee_id') || undefined, ['hr.view']),
       status: searchParams.get('status') || undefined,
       limit: Number.parseInt(searchParams.get('limit') || '100', 10),
     });
@@ -207,7 +215,7 @@ async function handleGet({ user, path, searchParams }: HandlerContext) {
 
   if (path[0] === 'hr' && path[1] === 'leaves' && path[2] === 'balances' && path[3]) {
     requirePermission(user, ['hr.view', 'hr.self']);
-    const balances = await HRService.getLeaveBalances(path[3]);
+    const balances = await HRService.getLeaveBalances(resolveSelfEmployeeId(user, path[3], ['hr.view'])!);
     return ok({ balances });
   }
 
@@ -220,7 +228,7 @@ async function handleGet({ user, path, searchParams }: HandlerContext) {
   if (path[0] === 'hr' && path[1] === 'payroll' && path[3] === 'payslip' && path[4]) {
     requirePermission(user, ['hr.payroll', 'hr.self']);
     const [payslip] = await HRService.listPayslips({
-      employeeId: path[4],
+      employeeId: resolveSelfEmployeeId(user, path[4], ['hr.payroll', 'hr.view']),
       payYear: Number(path[2]?.slice(0, 4)),
       payMonth: Number(path[2]?.slice(5, 7)),
       limit: 1,
@@ -336,7 +344,7 @@ async function handlePost({ request, user, path }: HandlerContext) {
   if (joined === 'hr/leaves') {
     requirePermission(user, ['hr.create', 'hr.self']);
     const created = await HRService.applyLeave({
-      employee_id: readString(body, 'employee_id'),
+      employee_id: resolveSelfEmployeeId(user, readString(body, 'employee_id') || undefined, ['hr.create']) || '',
       leave_type: (readString(body, 'leave_type') || 'Annual Leave') as HRLeaveType,
       start_date: readString(body, 'start_date'),
       end_date: readString(body, 'end_date'),

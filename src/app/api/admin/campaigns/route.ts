@@ -7,9 +7,9 @@ const handlers = createCrudHandlers({
   searchFields: ['campaign'],
   filters: { status: 'status' },
   requiredPermissions: ['campaigns.manage'],
-  defaults: (body) => ({
-    created: body.created || new Date(),
-    created_by: body.created_by || 1,
+  defaults: (body, auth) => ({
+    created: new Date(),
+    created_by: Number(auth?.id) || 1,
   }),
 });
 

@@ -12,7 +12,16 @@ type CrudConfig = {
   statusFilter?: (status: string) => Record<string, unknown>;
   defaultOrder?: [string, 'ASC' | 'DESC'][];
   attributes?: string[];
-  defaults?: (body: Record<string, unknown>) => Record<string, unknown>;
+  /** Server-set values merged over the request body on POST; receives the caller so audit fields come from the session, never the body. */
+  defaults?: (body: Record<string, unknown>, auth: any) => Record<string, unknown>;
+  /**
+   * Columns the client may never set through POST/PUT (mass assignment). Always
+   * includes ALWAYS_READ_ONLY_FIELDS; add entity-specific ones such as
+   * payment totals or ownership columns that have their own dedicated flows.
+   */
+  readOnlyFields?: string[];
+  /** Columns never returned from POST/PUT responses (GET uses `attributes`). Always includes SECRET_FIELDS. */
+  hiddenFields?: string[];
   before?: () => Promise<void>;
   /** Permissions allowed to call GET; any authenticated user if omitted. Also the default for POST/PUT when writePermissions isn't set. */
   requiredPermissions?: string[];
@@ -41,6 +50,31 @@ type CrudConfig = {
 const toPositiveInt = (value: string | null, fallback: number) => {
   const parsed = Number.parseInt(value || '', 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
+const MAX_PAGE_SIZE = 100;
+
+// System/audit columns no request body may set on any entity.
+const ALWAYS_READ_ONLY_FIELDS = ['id', 'created', 'created_by', 'createdBy', 'password', 'hash_password', 'token', 'token_validity'];
+// Credentials/tokens that must never be echoed back in a response.
+const SECRET_FIELDS = ['password', 'hash_password', 'token', 'token_validity'];
+
+const stripFields = (body: Record<string, unknown>, fields: string[]) => {
+  const blocked = new Set(fields);
+  return Object.fromEntries(Object.entries(body).filter(([key]) => !blocked.has(key)));
+};
+
+const toSafeJson = (record: any, config: CrudConfig) => {
+  const plain = typeof record?.get === 'function' ? record.get({ plain: true }) : record;
+  return stripFields(plain || {}, [...SECRET_FIELDS, ...(config.hiddenFields || [])]);
+};
+
+// Fetches one record by id, constrained by the same listScope as GET, so a
+// caller can only update/delete records they are allowed to see (IDOR guard).
+const findScopedById = async (config: CrudConfig, auth: any, id: number) => {
+  const scopeWhere = await config.listScope?.(auth);
+  const where = scopeWhere ? { [Op.and]: [{ id }, scopeWhere] } : { id };
+  return config.model.findOne({ where });
 };
 
 const buildWhere = (request: NextRequest, config: CrudConfig) => {
@@ -96,7 +130,7 @@ export const createCrudHandlers = (config: CrudConfig) => ({
       await config.before?.();
       const { searchParams } = new URL(request.url);
       const page = toPositiveInt(searchParams.get('page'), 1);
-      const limit = toPositiveInt(searchParams.get('limit'), 10);
+      const limit = Math.min(toPositiveInt(searchParams.get('limit'), 10), MAX_PAGE_SIZE);
       const where = buildWhere(request, config);
       const scopeWhere = await config.listScope?.(auth);
       const finalWhere = scopeWhere ? { [Op.and]: [where, scopeWhere] } : where;
@@ -136,13 +170,13 @@ export const createCrudHandlers = (config: CrudConfig) => ({
       const parsed = await readJsonBody(request);
       if (parsed.error) return parsed.error;
       const body = parsed.body;
-      const { id: _id, ...createData } = {
-        ...body,
-        ...(config.defaults ? config.defaults(body) : {}),
+      const createData = {
+        ...stripFields(body, [...ALWAYS_READ_ONLY_FIELDS, ...(config.readOnlyFields || [])]),
+        ...(config.defaults ? config.defaults(body, auth) : {}),
       };
 
       const record = await config.model.create(createData);
-      return NextResponse.json(record, { status: 201 });
+      return NextResponse.json(toSafeJson(record, config), { status: 201 });
     } catch (error) {
       console.error(`Failed to create ${config.entityName}:`, error);
       return NextResponse.json(
@@ -162,13 +196,13 @@ export const createCrudHandlers = (config: CrudConfig) => ({
       if (parsed.error) return parsed.error;
       const body = parsed.body;
       const id = Number.parseInt(String(body.id || ''), 10);
-      const { id: _id, ...updateData } = body;
+      const updateData = stripFields(body, [...ALWAYS_READ_ONLY_FIELDS, ...(config.readOnlyFields || [])]);
 
       if (!id) {
         return NextResponse.json({ error: 'Valid ID is required' }, { status: 400 });
       }
 
-      const record = await config.model.findByPk(id);
+      const record = await findScopedById(config, auth, id);
       if (!record) {
         return NextResponse.json(
           { error: `${config.entityName} not found` },
@@ -182,7 +216,7 @@ export const createCrudHandlers = (config: CrudConfig) => ({
       }
 
       await record.update(updateData);
-      return NextResponse.json(record);
+      return NextResponse.json(toSafeJson(record, config));
     } catch (error) {
       console.error(`Failed to update ${config.entityName}:`, error);
       return NextResponse.json(
@@ -210,7 +244,8 @@ export const createCrudHandlers = (config: CrudConfig) => ({
         return NextResponse.json({ error: 'Valid ID is required' }, { status: 400 });
       }
 
-      const deleted = await config.model.destroy({ where: { id } });
+      const record = await findScopedById(config, auth, id);
+      const deleted = record ? (await record.destroy(), 1) : 0;
       if (!deleted) {
         return NextResponse.json(
           { error: `${config.entityName} not found` },

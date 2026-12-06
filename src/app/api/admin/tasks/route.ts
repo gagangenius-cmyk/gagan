@@ -37,7 +37,7 @@ const handlers = createCrudHandlers({
     'visaType',
   ],
   defaults: (body) => ({
-    created: body.created || new Date(),
+    created: new Date(),
     date_created: body.date_created || new Date().toISOString().slice(0, 10),
   }),
   requiredPermissions: ['operations.view', 'operations.manage'],

@@ -65,14 +65,28 @@ export function generateToken(user: User): string {
       permissions: user.permissions
     },
     JWT_SECRET,
-    { expiresIn: '24h' }
+    { expiresIn: '24h', algorithm: 'HS256' }
   )
 }
 
+const JWT_VERIFY_OPTIONS: jwt.VerifyOptions = { algorithms: ['HS256'] }
+
+/**
+ * Verifies a STAFF session token. All token kinds (staff session, MFA-pending,
+ * client portal) share one signing secret, so a valid signature alone proves
+ * nothing about the token's kind: reject anything carrying a `purpose`
+ * (MFA-pending) or `principalType` (client portal) claim, and anything that
+ * doesn't look like a staff session, so those tokens can never be replayed
+ * against a staff route as a Bearer header.
+ */
 export function verifyToken(token: string): User | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as User
-    return decoded
+    const decoded = jwt.verify(token, JWT_SECRET, JWT_VERIFY_OPTIONS)
+    if (!decoded || typeof decoded !== 'object') return null
+    const claims = decoded as Record<string, unknown>
+    if ('purpose' in claims || 'principalType' in claims) return null
+    if (typeof claims.id !== 'number' || !Array.isArray(claims.permissions)) return null
+    return decoded as unknown as User
   } catch {
     return null
   }
@@ -87,12 +101,12 @@ export function verifyToken(token: string): User | null {
 const MFA_PENDING_PURPOSE = 'mfa-pending'
 
 export function generateMfaPendingToken(employeeId: number): string {
-  return jwt.sign({ id: employeeId, purpose: MFA_PENDING_PURPOSE }, JWT_SECRET, { expiresIn: '5m' })
+  return jwt.sign({ id: employeeId, purpose: MFA_PENDING_PURPOSE }, JWT_SECRET, { expiresIn: '5m', algorithm: 'HS256' })
 }
 
 export function verifyMfaPendingToken(token: string): number | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { id: number; purpose: string }
+    const decoded = jwt.verify(token, JWT_SECRET, JWT_VERIFY_OPTIONS) as { id: number; purpose: string }
     return decoded.purpose === MFA_PENDING_PURPOSE ? decoded.id : null
   } catch {
     return null

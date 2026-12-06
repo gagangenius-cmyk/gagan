@@ -4,6 +4,7 @@ import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Search, Download, Printer, Eye, Edit2, X, User, RefreshCw, Mail } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { escapeHtml } from '@/lib/html';
 
 // ── BRAND ─────────────────────────────────────────────────────────────────
 const G  = '#1C1812';   // deep ink (table headers, left cells)
@@ -76,8 +77,8 @@ function buildTable(rows: {label:string;value:string;highlight?:boolean}[]): str
     const valColor = r.highlight ? G2 : TX;
     const valWeight = r.highlight ? '700' : '400';
     return `<tr>
-      <td style="padding:8px 12px;width:38%;background:${bgLeft};color:#fff;font-weight:600;font-size:10pt;border:none;">${r.label}</td>
-      <td style="padding:8px 12px;background:${bgRight};color:${valColor};font-weight:${valWeight};font-size:10pt;border:none;">${r.value}</td>
+      <td style="padding:8px 12px;width:38%;background:${bgLeft};color:#fff;font-weight:600;font-size:10pt;border:none;">${escapeHtml(r.label)}</td>
+      <td style="padding:8px 12px;background:${bgRight};color:${valColor};font-weight:${valWeight};font-size:10pt;border:none;">${escapeHtml(r.value)}</td>
     </tr>`;
   }).join('')}
 </table>`;
@@ -102,7 +103,7 @@ function buildLetterHTML(d: LetterData): string {
 
   const ackHtml = d.acknowledgement ? `
   <div style="margin-top:28px;">
-    <div style="font-size:10pt;font-weight:700;margin-bottom:8px;">${d.acknowledgement}</div>
+    <div style="font-size:10pt;font-weight:700;margin-bottom:8px;">${escapeHtml(d.acknowledgement)}</div>
     <div style="margin-bottom:16px;font-size:10pt;">Signature: <span style="display:inline-block;width:160px;border-bottom:1px solid ${TX};"></span> &nbsp;&nbsp; Date: <span style="display:inline-block;width:100px;border-bottom:1px solid ${TX};"></span></div>
   </div>` : '';
 
@@ -110,7 +111,7 @@ function buildLetterHTML(d: LetterData): string {
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<title>${d.templateId} – ${d.toName}</title>
+<title>${escapeHtml(d.templateId)} – ${escapeHtml(d.toName)}</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0;}
   body{font-family:Arial,Helvetica,sans-serif;color:${TX};font-size:10pt;line-height:1.65;background:#fff;}
@@ -135,7 +136,7 @@ function buildLetterHTML(d: LetterData): string {
   <!-- Green rule -->
   <div style="border-top:1.5pt solid ${G2};margin:7px 0 0;margin-right:70px;"></div>
   <!-- Ref -->
-  <div style="font-size:8.5pt;color:${GR};margin-top:5px;">Ref: ${d.refNo}</div>
+  <div style="font-size:8.5pt;color:${GR};margin-top:5px;">Ref: ${escapeHtml(d.refNo)}</div>
 </div>
 
 <!-- BODY -->
@@ -143,26 +144,26 @@ function buildLetterHTML(d: LetterData): string {
   ${d.confidential ? `<div style="font-size:9pt;font-weight:700;color:${RD};letter-spacing:2px;margin-bottom:12px;">CONFIDENTIAL</div>` : ''}
 
   <!-- Date -->
-  <div style="margin-bottom:18px;font-size:10pt;">Date: ${dateStr}</div>
+  <div style="margin-bottom:18px;font-size:10pt;">Date: ${escapeHtml(dateStr)}</div>
 
   <!-- Addressee -->
   <div style="margin-bottom:16px;">
     <div style="font-size:10pt;color:${GR};">To,</div>
-    <div style="font-size:10pt;font-weight:700;margin-top:2px;">${d.toName}</div>
-    ${d.toTitle  ? `<div style="font-size:10pt;">${d.toTitle}</div>` : ''}
-    ${d.toLine2  ? `<div style="font-size:10pt;">${d.toLine2}</div>` : ''}
+    <div style="font-size:10pt;font-weight:700;margin-top:2px;">${escapeHtml(d.toName)}</div>
+    ${d.toTitle  ? `<div style="font-size:10pt;">${escapeHtml(d.toTitle)}</div>` : ''}
+    ${d.toLine2  ? `<div style="font-size:10pt;">${escapeHtml(d.toLine2)}</div>` : ''}
   </div>
 
   <!-- Subject -->
   <div style="margin-bottom:14px;font-size:10pt;">
-    <strong>Subject:</strong> <strong style="color:${subColor};">${d.subject}</strong>
+    <strong>Subject:</strong> <strong style="color:${subColor};">${escapeHtml(d.subject)}</strong>
   </div>
 
   <!-- Salutation -->
-  <div style="margin-bottom:10px;font-size:10pt;font-weight:700;">${d.salutation}</div>
+  <div style="margin-bottom:10px;font-size:10pt;font-weight:700;">${escapeHtml(d.salutation)}</div>
 
   <!-- Opening -->
-  ${d.opening ? `<div style="margin-bottom:10px;font-size:10pt;font-weight:700;color:${d.openingColor||G2};">${d.opening}</div>` : ''}
+  ${d.opening ? `<div style="margin-bottom:10px;font-size:10pt;font-weight:700;color:${d.openingColor||G2};">${escapeHtml(d.opening)}</div>` : ''}
 
   <!-- Body -->
   <div style="font-size:10pt;text-align:justify;white-space:pre-wrap;margin-bottom:4px;">${d.body}</div>
@@ -177,7 +178,7 @@ function buildLetterHTML(d: LetterData): string {
   ${d.templateId === 'T-02' ? `<div style="font-size:10pt;text-align:justify;">This offer is conditional upon the successful completion of reference checks, submission of original educational and identification documents, and a satisfactory medical examination where required.</div>
   <div style="font-size:10pt;text-align:justify;margin-top:10px;">Kindly sign and return the duplicate copy of this letter as your acceptance of the offer within <strong>five (5) working days</strong> from the date hereof. Failure to do so may result in the withdrawal of this offer.</div>` : ''}
 
-  ${d.templateId === 'T-03' ? `<div style="font-size:10pt;text-align:justify;margin-top:4px;"><strong>No Objection:</strong> Global Navigator LLC FZ has no objection to <strong>${d.toName}</strong> seeking employment elsewhere or for any visa/immigration purpose as required.</div>` : ''}
+  ${d.templateId === 'T-03' ? `<div style="font-size:10pt;text-align:justify;margin-top:4px;"><strong>No Objection:</strong> Global Navigator LLC FZ has no objection to <strong>${escapeHtml(d.toName)}</strong> seeking employment elsewhere or for any visa/immigration purpose as required.</div>` : ''}
 
   ${d.templateId === 'T-05' ? `<div style="font-size:10pt;text-align:justify;margin-top:4px;">This certificate is issued at the request of the employee for <strong>[bank / visa / personal]</strong> purposes and should not be construed as a guarantee of continued employment.</div>` : ''}
 
@@ -186,7 +187,7 @@ function buildLetterHTML(d: LetterData): string {
 
   <!-- Closing & Signature -->
   <div style="margin-top:28px;">
-    <div style="font-size:10pt;">${d.closing}</div>
+    <div style="font-size:10pt;">${escapeHtml(d.closing)}</div>
     <div style="font-size:10pt;font-weight:700;margin-top:4px;">For Global Navigator LLC FZ</div>
     <div style="font-size:9.5pt;color:${GR};">Dubai Branch</div>
     <div style="margin-top:44px;width:200px;border-bottom:1px solid ${TX};"></div>
@@ -243,6 +244,12 @@ const defaultForm: FormState = {
 };
 
 function buildLetterData(f: FormState, currency = 'AED'): LetterData {
+  // `body` is rendered as HTML (dangerouslySetInnerHTML in the preview and
+  // document.write when printing) because it carries <strong> markup, so every
+  // form/employee value interpolated into it must be HTML-escaped first.
+  const h = Object.fromEntries(
+    Object.entries(f).map(([k, v]) => [k, typeof v === 'string' ? escapeHtml(v) : v]),
+  ) as FormState;
   const year = new Date().getFullYear();
   const refNo = `GN/DB/HR/${year}/${f.refSeq.padStart(3,'0')}`;
   const he   = f.pronoun === 'she' ? 'she' : f.pronoun === 'they' ? 'they' : 'he';
@@ -256,7 +263,7 @@ function buildLetterData(f: FormState, currency = 'AED'): LetterData {
       subject: `Promotion to ${f.newDesignation || '[New Designation]'} – ${f.empBranch}`,
       salutation: `Dear ${f.empTitle} ${f.empName},`,
       opening: 'Congratulations!', openingColor: G2,
-      body: `We are delighted to inform you that, in recognition of your outstanding performance, commitment, and valuable contributions to the growth of Global Navigator LLC FZ, you have been promoted to the position of <strong>${f.newDesignation || '[New Designation]'}</strong>.`,
+      body: `We are delighted to inform you that, in recognition of your outstanding performance, commitment, and valuable contributions to the growth of Global Navigator LLC FZ, you have been promoted to the position of <strong>${h.newDesignation || '[New Designation]'}</strong>.`,
       tableRows: [
         { label: 'Effective Date',    value: ordinalPlain(f.effectiveDate) || '[Date]' },
         { label: 'New Designation',   value: f.newDesignation || '[Designation]' },
@@ -271,7 +278,7 @@ function buildLetterData(f: FormState, currency = 'AED'): LetterData {
       toTitle: f.empDesignation || '[Designation]',
       subject: `Letter of Offer – ${f.empDesignation || '[Designation]'}, Global Navigator LLC FZ`,
       salutation: `Dear ${f.empName || '[Name]'},`,
-      body: `We are pleased to extend this offer of employment to you for the position of <strong>${f.empDesignation || '[Designation]'}</strong> at Global Navigator LLC FZ, Dubai Branch, subject to the terms and conditions set forth below.`,
+      body: `We are pleased to extend this offer of employment to you for the position of <strong>${h.empDesignation || '[Designation]'}</strong> at Global Navigator LLC FZ, Dubai Branch, subject to the terms and conditions set forth below.`,
       tableRows: [
         { label: 'Position',         value: f.empDesignation || '[Designation]' },
         { label: 'Department',       value: f.empDepartment  || '[Department]'  },
@@ -286,7 +293,7 @@ function buildLetterData(f: FormState, currency = 'AED'): LetterData {
     case 'T-03': {
       // Passport No. is optional - omit the clause entirely rather than
       // leaving a "[Passport No.]" placeholder in a real, generated letter.
-      const passportClause = f.passportNo?.trim() ? `, holder of Passport No. <strong>${f.passportNo}</strong>,` : ',';
+      const passportClause = h.passportNo?.trim() ? `, holder of Passport No. <strong>${h.passportNo}</strong>,` : ',';
       // With an end date, this reads as a combined Relieving cum Experience
       // Letter (confirms service period, that the employee has been formally
       // relieved of duties, and dues settled). Without one (still employed),
@@ -301,8 +308,8 @@ function buildLetterData(f: FormState, currency = 'AED'): LetterData {
         subjectColor: G2,
         salutation: 'To Whom It May Concern,',
         body: isRelieved
-          ? `This is to certify that <strong>${f.empName || '[Full Name]'}</strong>${passportClause} was employed with Global Navigator LLC FZ, Dubai Branch, as a <strong>${f.empDesignation || '[Designation]'}</strong> from <strong>${ordinalPlain(f.doj) || '[Start Date]'}</strong> to <strong>${ordinalPlain(f.dol)}</strong>.\n\nThis is further to certify that ${heCap} has been duly relieved of ${his} duties and responsibilities with effect from <strong>${ordinalPlain(f.dol)}</strong>, and all dues payable to ${him} by the Company as on the date of relieving have been settled in full. ${heCap} has no dues outstanding against the Company as of the date of this letter.\n\nDuring the tenure of employment, ${he} ${verb} demonstrated professionalism, dedication, and a high standard of performance. We wish ${him} every success in ${his} future endeavours.`
-          : `This is to certify that <strong>${f.empName || '[Full Name]'}</strong>${passportClause} has been employed with Global Navigator LLC FZ, Dubai Branch, as a <strong>${f.empDesignation || '[Designation]'}</strong> since <strong>${ordinalPlain(f.doj) || '[Start Date]'}</strong> and continues to be in active service with the Company.\n\nDuring the tenure of employment, ${he} ${verb} demonstrated professionalism, dedication, and a high standard of performance. We wish ${him} every success in ${his} future endeavours.`,
+          ? `This is to certify that <strong>${h.empName || '[Full Name]'}</strong>${passportClause} was employed with Global Navigator LLC FZ, Dubai Branch, as a <strong>${h.empDesignation || '[Designation]'}</strong> from <strong>${ordinalPlain(h.doj) || '[Start Date]'}</strong> to <strong>${ordinalPlain(h.dol)}</strong>.\n\nThis is further to certify that ${heCap} has been duly relieved of ${his} duties and responsibilities with effect from <strong>${ordinalPlain(h.dol)}</strong>, and all dues payable to ${him} by the Company as on the date of relieving have been settled in full. ${heCap} has no dues outstanding against the Company as of the date of this letter.\n\nDuring the tenure of employment, ${he} ${verb} demonstrated professionalism, dedication, and a high standard of performance. We wish ${him} every success in ${his} future endeavours.`
+          : `This is to certify that <strong>${h.empName || '[Full Name]'}</strong>${passportClause} has been employed with Global Navigator LLC FZ, Dubai Branch, as a <strong>${h.empDesignation || '[Designation]'}</strong> since <strong>${ordinalPlain(h.doj) || '[Start Date]'}</strong> and continues to be in active service with the Company.\n\nDuring the tenure of employment, ${he} ${verb} demonstrated professionalism, dedication, and a high standard of performance. We wish ${him} every success in ${his} future endeavours.`,
         tableRows: [
           { label: 'Employee Name',     value: f.empName        || '[Full Name]'  },
           { label: 'Designation',       value: f.empDesignation || '[Designation]'},
@@ -338,7 +345,7 @@ function buildLetterData(f: FormState, currency = 'AED'): LetterData {
       subject: 'Salary Certificate',
       subjectColor: G2,
       salutation: 'To Whom It May Concern,',
-      body: `This is to certify that <strong>${f.empName || '[Full Name]'}</strong>, holder of Passport No. <strong>${f.passportNo || '[Passport No.]'}</strong> / Emirates ID No. <strong>${f.emiratesId || '[EID No.]'}</strong>, is currently employed with Global Navigator LLC FZ as a <strong>${f.empDesignation || '[Designation]'}</strong> and has been in our employment since <strong>${ordinalPlain(f.doj) || '[Start Date]'}</strong>.`,
+      body: `This is to certify that <strong>${h.empName || '[Full Name]'}</strong>, holder of Passport No. <strong>${h.passportNo || '[Passport No.]'}</strong> / Emirates ID No. <strong>${h.emiratesId || '[EID No.]'}</strong>, is currently employed with Global Navigator LLC FZ as a <strong>${h.empDesignation || '[Designation]'}</strong> and has been in our employment since <strong>${ordinalPlain(h.doj) || '[Start Date]'}</strong>.`,
       tableRows: [
         { label: 'Employee Name',        value: f.empName        || '[Full Name]'   },
         { label: 'Designation',          value: f.empDesignation || '[Designation]' },
@@ -357,7 +364,7 @@ function buildLetterData(f: FormState, currency = 'AED'): LetterData {
       subject: 'Termination of Employment',
       subjectColor: RD,
       salutation: `Dear ${f.empName || '[Name]'},`,
-      body: `We regret to inform you that your employment with Global Navigator LLC FZ is terminated effective <strong>${ordinalPlain(f.dol) || '[Last Working Day]'}</strong>, in accordance with <strong>${f.terminationClause || 'Federal Decree-Law No. 33 of 2021'}</strong>.\n\nThe reasons for this decision are as follows: ${f.terminationReason || '[State grounds for termination]'}.\n\nYou are entitled to receive your end-of-service gratuity, any accrued but unused annual leave, and any other dues as per your employment contract and applicable law. Please return all company property, access cards, and equipment by your last working day.`,
+      body: `We regret to inform you that your employment with Global Navigator LLC FZ is terminated effective <strong>${ordinalPlain(h.dol) || '[Last Working Day]'}</strong>, in accordance with <strong>${h.terminationClause || 'Federal Decree-Law No. 33 of 2021'}</strong>.\n\nThe reasons for this decision are as follows: ${h.terminationReason || '[State grounds for termination]'}.\n\nYou are entitled to receive your end-of-service gratuity, any accrued but unused annual leave, and any other dues as per your employment contract and applicable law. Please return all company property, access cards, and equipment by your last working day.`,
       tableRows: [
         { label: 'Employee Name',   value: f.empName        || '[Full Name]'    },
         { label: 'Designation',     value: f.empDesignation || '[Designation]'  },
@@ -377,7 +384,7 @@ function buildLetterData(f: FormState, currency = 'AED'): LetterData {
       subject: `Reference Letter – ${f.empName || '[Employee Name]'}`,
       subjectColor: G2,
       salutation: 'To Whom It May Concern,',
-      body: `It is our pleasure to provide this reference letter for <strong>${f.empName || '[Full Name]'}</strong>, who served as <strong>${f.empDesignation || '[Designation]'}</strong> in the <strong>${f.empDepartment || '[Department]'}</strong> Department at Global Navigator LLC FZ from <strong>${ordinalPlain(f.doj)||'[Start Date]'}</strong> to <strong>${ordinalPlain(f.dol)||'[End Date]'}</strong>.\n\nDuring ${his} tenure, ${f.empName || '[Name]'} consistently demonstrated professionalism, reliability, and a strong work ethic. ${f.referenceBody || 'We found [him/her] to be a dedicated and valuable team member.'}\n\nWe are confident that ${f.empName || '[Name]'} would be a valuable asset to any organisation and recommend ${him} without reservation.`,
+      body: `It is our pleasure to provide this reference letter for <strong>${h.empName || '[Full Name]'}</strong>, who served as <strong>${h.empDesignation || '[Designation]'}</strong> in the <strong>${h.empDepartment || '[Department]'}</strong> Department at Global Navigator LLC FZ from <strong>${ordinalPlain(h.doj)||'[Start Date]'}</strong> to <strong>${ordinalPlain(h.dol)||'[End Date]'}</strong>.\n\nDuring ${his} tenure, ${h.empName || '[Name]'} consistently demonstrated professionalism, reliability, and a strong work ethic. ${h.referenceBody || 'We found [him/her] to be a dedicated and valuable team member.'}\n\nWe are confident that ${h.empName || '[Name]'} would be a valuable asset to any organisation and recommend ${him} without reservation.`,
       tableRows: [
         { label: 'Employee Name', value: f.empName        || '[Full Name]'    },
         { label: 'Designation',   value: f.empDesignation || '[Designation]'  },
@@ -392,7 +399,7 @@ function buildLetterData(f: FormState, currency = 'AED'): LetterData {
       toName: f.memoTo || 'All Staff',
       subject: f.subject || 'Internal Memo',
       salutation: 'Dear Team,',
-      body: f.memoBody || '[Memo content]',
+      body: h.memoBody || '[Memo content]',
       tableRows: [
         { label: 'From',    value: f.memoFrom || '[Issuing Manager]' },
         { label: 'To',      value: f.memoTo   || 'All Staff'         },

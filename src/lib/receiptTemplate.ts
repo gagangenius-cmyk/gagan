@@ -15,6 +15,7 @@
 // to one specific branch's identity.
 
 import { getBranchAgreementProfile } from './branchAgreementProfiles';
+import { escapeHtml as e } from './html';
 
 export interface ReceiptBranchSource {
   name?: string | null;
@@ -416,7 +417,7 @@ export function buildReceiptHtml(r: ReceiptFields): string {
   const companyName = r.companyName || cfg.companyName;
   const branchName = r.branchName || companyName;
   const branchAddress = (r.branchAddress || cfg.address || '').replace(/\n/g, ', ');
-  const fmt = (n: number) => `${currency} ${n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmt = (n: number) => `${e(currency)} ${n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const totalAmount = Number(r.totalAmount || 0);
   const paidAmount = Number(r.paidAmount || 0);
@@ -496,48 +497,48 @@ export function buildReceiptHtml(r: ReceiptFields): string {
   ul.notes{margin-top:14px;padding-left:16px;font-size:8.2pt;color:#333;line-height:1.45;page-break-inside:avoid}
   @media print{@page{size:A4 portrait;margin:0}body{padding:22px 40px 26px}}
 </style></head><body>
-<div class="company">${companyName.toUpperCase()}</div>
-<div class="company-sub">${cfg.countryLabel || ''}</div>
-${branchAddress ? `<div class="company-addr">${branchAddress}</div>` : ''}
+<div class="company">${e(companyName.toUpperCase())}</div>
+<div class="company-sub">${e(cfg.countryLabel || '')}</div>
+${branchAddress ? `<div class="company-addr">${e(branchAddress)}</div>` : ''}
 <hr class="hr"/>
-<div class="doc-title">${cfg.receiptTitle}<span class="sub">Invoice No.: ${r.receiptNumber || r.paymentNumber || 'N/A'}</span></div>
+<div class="doc-title">${e(cfg.receiptTitle)}<span class="sub">Invoice No.: ${e(r.receiptNumber || r.paymentNumber || 'N/A')}</span></div>
 
 <table class="info">
-  <tr><td class="label">Company Legal Name</td><td>${companyName}</td></tr>
-  <tr><td class="label">${cfg.taxRegLabel}</td><td>${cfg.trn ? `${cfg.trn}${cfg.sacCodeSuffix}` : (cfg.noTaxRegNote || 'Not on file')}</td></tr>
+  <tr><td class="label">Company Legal Name</td><td>${e(companyName)}</td></tr>
+  <tr><td class="label">${e(cfg.taxRegLabel)}</td><td>${e(cfg.trn ? `${cfg.trn}${cfg.sacCodeSuffix}` : (cfg.noTaxRegNote || 'Not on file'))}</td></tr>
   <tr><td class="label">Date of Supply / Invoice Date</td><td>${dateStr}</td></tr>
 </table>
 
 <table class="info">
-  <tr><td class="label">Client Name</td><td>${r.clientName || 'Client'}</td></tr>
-  <tr><td class="label">Client Contact</td><td>${contactValue}</td></tr>
-  <tr><td class="label">Client Residency Status</td><td>${cfg.residencyStatusLine}</td></tr>
-  ${r.serviceName ? `<tr><td class="label">Service / Program</td><td>${r.serviceName}</td></tr>` : ''}
-  <tr><td class="label">Purpose of Payment</td><td>Professional Migration &amp; Visa Consulting Services${r.serviceName ? ` — ${r.serviceName}` : ''}</td></tr>
-  <tr><td class="label">Payment Mode</td><td>${titleCase(r.paymentMethod || 'Cash')}</td></tr>
+  <tr><td class="label">Client Name</td><td>${e(r.clientName || 'Client')}</td></tr>
+  <tr><td class="label">Client Contact</td><td>${e(contactValue)}</td></tr>
+  <tr><td class="label">Client Residency Status</td><td>${e(cfg.residencyStatusLine)}</td></tr>
+  ${r.serviceName ? `<tr><td class="label">Service / Program</td><td>${e(r.serviceName)}</td></tr>` : ''}
+  <tr><td class="label">Purpose of Payment</td><td>Professional Migration &amp; Visa Consulting Services${r.serviceName ? ` — ${e(r.serviceName)}` : ''}</td></tr>
+  <tr><td class="label">Payment Mode</td><td>${e(titleCase(r.paymentMethod || 'Cash'))}</td></tr>
   <tr><td class="label">Payment Status</td><td>Payment Received</td></tr>
 </table>
 
 <table class="desc">
   <tr><th>Description</th><th>Value</th></tr>
-  <tr><td>Net Amount — Professional Consulting Fee (${agOpportunityId})</td><td>${fmt(netAmount)}</td></tr>
+  <tr><td>Net Amount — Professional Consulting Fee (${e(agOpportunityId)})</td><td>${fmt(netAmount)}</td></tr>
   ${taxRows}
   ${hasPreviouslyPaid ? `<tr><td>Total Package Amount</td><td>${fmt(totalAmount)}</td></tr><tr><td>Previously Paid</td><td>${fmt(previouslyPaid)}</td></tr>` : ''}
   ${adminFeeAmount > 0 ? `<tr><td>Administration Fee</td><td>${fmt(adminFeeAmount)}</td></tr>` : ''}
   ${adminFeeVatAmount > 0 ? `<tr><td>VAT on Administration Fee — ${adminFeeVatRate}%</td><td>${fmt(adminFeeVatAmount)}</td></tr>` : ''}
-  <tr class="total"><td>${totalRowLabel}</td><td>${fmt(receiptTotalWithFee)}</td></tr>
+  <tr class="total"><td>${e(totalRowLabel)}</td><td>${fmt(receiptTotalWithFee)}</td></tr>
   ${hasPreviouslyPaid ? `<tr class="total"><td>Balance Remaining</td><td>${fmt(balance)}</td></tr>` : ''}
 </table>
-<div class="note">Amount in Words: ${amountInWords(receiptTotalWithFee, currency)}.</div>
-<div class="note"><strong>${taxNoteHeading}:</strong> ${taxNote}</div>
-${r.remark ? `<div class="note" style="font-style:normal;margin-top:8px;"><strong>Remark:</strong> ${r.remark}</div>` : ''}
+<div class="note">Amount in Words: ${e(amountInWords(receiptTotalWithFee, currency))}.</div>
+<div class="note"><strong>${e(taxNoteHeading)}:</strong> ${e(taxNote)}</div>
+${r.remark ? `<div class="note" style="font-style:normal;margin-top:8px;"><strong>Remark:</strong> ${e(r.remark)}</div>` : ''}
 
 <table class="info">
-  <tr><td class="label">Payment Method</td><td>${titleCase(r.paymentMethod || 'Cash')}</td></tr>
-  <tr><td class="label">AG / Opportunity ID</td><td>${agOpportunityId}</td></tr>
-  ${r.transactionId ? `<tr><td class="label">${refLabel}</td><td>${r.transactionId}</td></tr>` : ''}
-  ${cfg.indiaState ? `<tr><td class="label">Place of Supply</td><td>${cfg.indiaState.name} (State Code: ${cfg.indiaState.code})</td></tr>` : ''}
-  <tr><td class="label">Branch / Country</td><td>${branchName}, ${cfg.countryLabel}</td></tr>
+  <tr><td class="label">Payment Method</td><td>${e(titleCase(r.paymentMethod || 'Cash'))}</td></tr>
+  <tr><td class="label">AG / Opportunity ID</td><td>${e(agOpportunityId)}</td></tr>
+  ${r.transactionId ? `<tr><td class="label">${e(refLabel)}</td><td>${e(r.transactionId)}</td></tr>` : ''}
+  ${cfg.indiaState ? `<tr><td class="label">Place of Supply</td><td>${e(cfg.indiaState.name)} (State Code: ${e(cfg.indiaState.code)})</td></tr>` : ''}
+  <tr><td class="label">Branch / Country</td><td>${e(branchName)}, ${e(cfg.countryLabel)}</td></tr>
 </table>
 
 <div class="sigs">
@@ -545,7 +546,7 @@ ${r.remark ? `<div class="note" style="font-style:normal;margin-top:8px;"><stron
 </div>
 
 <ul class="notes">
-  ${notes.map((n) => `<li>${n}</li>`).join('\n  ')}
+  ${notes.map((n) => `<li>${e(n)}</li>`).join('\n  ')}
 </ul>
 </body></html>`;
 }

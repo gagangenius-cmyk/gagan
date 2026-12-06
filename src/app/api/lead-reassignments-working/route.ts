@@ -4,6 +4,7 @@ import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isFoeOrBranchManagerOrCeo, isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
 import { recordLeadAssignment } from '@/lib/leadRemarks';
+import { safeErrorMessage } from '@/lib/apiError';
 
 function getInsertId(result: unknown): number {
   const values = Array.isArray(result) ? result : [result];
@@ -79,7 +80,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Error fetching lead reassignments:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch lead reassignments: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to fetch lead reassignments') },
       { status: 500 }
     );
   }
@@ -250,7 +251,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error creating lead reassignment:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to create lead reassignment: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to create lead reassignment') },
       { status: 500 }
     );
   }
@@ -373,7 +374,7 @@ export async function PUT(request: NextRequest) {
   } catch (error: any) {
     console.error('Error updating lead reassignment:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to update lead reassignment: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to update lead reassignment') },
       { status: 500 }
     );
   }
@@ -424,7 +425,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error: any) {
     console.error('Error deleting lead reassignment:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to delete lead reassignment: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to delete lead reassignment') },
       { status: 500 }
     );
   }

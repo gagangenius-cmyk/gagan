@@ -3,6 +3,8 @@ import { sequelize } from '@/lib/sequelize';
 import { verifyToken } from '@/lib/auth';
 import { isCeo } from '@/lib/roleChecks';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { QueryTypes } from 'sequelize';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['leads.view']);
@@ -40,50 +42,53 @@ export async function GET(request: NextRequest) {
         p.*,
         e.name as counselorName,
         e.email as counselorEmail,
-        COUNT(d.id) as documentCount,
-        COUNT(r.id) as remarkCount
+        (SELECT COUNT(*) FROM crm_prospect_documents d WHERE d.prospectId = p.id) as documentCount,
+        (SELECT COUNT(*) FROM crm_prospect_remarks r WHERE r.prospectId = p.id) as remarkCount
       FROM crm_prospects p
       LEFT JOIN crm_employee e ON p.counselorId = e.id
-      LEFT JOIN crm_prospect_documents d ON p.id = d.prospectId
-      LEFT JOIN crm_prospect_remarks r ON p.id = r.prospectId
       ${whereClause}
-      GROUP BY p.id
       ORDER BY p.createdAt DESC
     `, {
       replacements
     });
 
-    // Get documents and remarks for each prospect
-    const prospects = await Promise.all(
-      (prospectsResult as any[]).map(async (prospect: any) => {
-        // Get documents
-        const [documentsResult] = await sequelize.query(`
-          SELECT id, name, uploadDate, url, type
-          FROM crm_prospect_documents
-          WHERE prospectId = ?
-          ORDER BY uploadDate DESC
-        `, {
-          replacements: [prospect.id]
-        });
-
-        // Get remarks
-        const [remarksResult] = await sequelize.query(`
-          SELECT r.id, r.date, r.remark, r.employeeId, e.name as employeeName
-          FROM crm_prospect_remarks r
-          LEFT JOIN crm_employee e ON r.employeeId = e.id
-          WHERE r.prospectId = ?
-          ORDER BY r.date DESC
-        `, {
-          replacements: [prospect.id]
-        });
-
-        return {
-          ...prospect,
-          documents: documentsResult,
-          remarks: remarksResult
-        };
-      })
-    );
+    // Documents and remarks for all listed prospects in two queries (was two
+    // queries per prospect).
+    const prospectRows = prospectsResult as Array<Record<string, unknown> & { id: number }>;
+    const ids = prospectRows.map((p) => p.id);
+    type DocRow = { prospectId: number; id: number; name: string; uploadDate: string; url: string; type: string };
+    type RemarkRow = { prospectId: number; id: number; date: string; remark: string; employeeId: number; employeeName: string | null };
+    const [documentRows, remarkRows] = ids.length
+      ? await Promise.all([
+          sequelize.query<DocRow>(
+            `SELECT prospectId, id, name, uploadDate, url, type
+             FROM crm_prospect_documents WHERE prospectId IN (:ids) ORDER BY uploadDate DESC`,
+            { replacements: { ids }, type: QueryTypes.SELECT }
+          ),
+          sequelize.query<RemarkRow>(
+            `SELECT r.prospectId, r.id, r.date, r.remark, r.employeeId, e.name as employeeName
+             FROM crm_prospect_remarks r LEFT JOIN crm_employee e ON r.employeeId = e.id
+             WHERE r.prospectId IN (:ids) ORDER BY r.date DESC`,
+            { replacements: { ids }, type: QueryTypes.SELECT }
+          ),
+        ])
+      : [[], []];
+    const group = <T extends { prospectId: number }>(rows: T[]) => {
+      const map = new Map<number, Omit<T, 'prospectId'>[]>();
+      for (const { prospectId, ...rest } of rows) {
+        const list = map.get(prospectId) || [];
+        list.push(rest);
+        map.set(prospectId, list);
+      }
+      return map;
+    };
+    const documentsByProspect = group(documentRows);
+    const remarksByProspect = group(remarkRows);
+    const prospects = prospectRows.map((prospect) => ({
+      ...prospect,
+      documents: documentsByProspect.get(prospect.id) || [],
+      remarks: remarksByProspect.get(prospect.id) || [],
+    }));
 
     return NextResponse.json({
       success: true,
@@ -93,7 +98,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Error fetching prospects:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch prospects: ' + error.message },
+      { success: false, error: 'Failed to fetch prospects' },
       { status: 500 }
     );
   }
@@ -205,7 +210,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error creating prospect:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to create prospect: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to create prospect') },
       { status: 500 }
     );
   }
@@ -265,7 +270,7 @@ export async function PUT(request: NextRequest) {
   } catch (error: any) {
     console.error('Error updating prospect:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to update prospect: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to update prospect') },
       { status: 500 }
     );
   }
@@ -312,7 +317,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error: any) {
     console.error('Error deleting prospect:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to delete prospect: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to delete prospect') },
       { status: 500 }
     );
   }

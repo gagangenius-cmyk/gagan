@@ -927,7 +927,7 @@ export async function POST(request: NextRequest) {
     console.error('Error creating lead:', error)
     captureError(error, { route: 'POST /api/leads' })
     return NextResponse.json(
-      { error: 'Internal server error', message: error.message },
+      { error: 'Internal server error', message: safeErrorMessage(error, 'Internal server error') },
       { status: 500 }
     )
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CrmWorkflowService } from '@/services/crm-workflow-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(
   request: NextRequest,
@@ -33,7 +34,7 @@ export async function GET(
   } catch (error: any) {
     console.error('Error fetching workflow:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch workflow: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to fetch workflow') },
       { status: 500 }
     );
   }

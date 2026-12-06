@@ -19,6 +19,7 @@ async function assertLeadBranchWritable(auth: { branch?: string | number | null 
 }
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { parseLimit } from '@/lib/pagination';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // Ported from the legacy PHP third-party payment form (lead_extra_payment.php)
 // — only these "particulars" were ever taxed there; everything else (exam
@@ -147,7 +148,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Fetch payments error:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch payments: ' + error.message },
+      { error: safeErrorMessage(error, 'Failed to fetch payments') },
       { status: 500 }
     );
   }
@@ -250,7 +251,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Create payment error:', error);
     return NextResponse.json(
-      { error: 'Failed to create payment: ' + error.message },
+      { error: safeErrorMessage(error, 'Failed to create payment') },
       { status: 500 }
     );
   }
@@ -293,7 +294,7 @@ export async function PUT(request: NextRequest) {
   } catch (error: any) {
     console.error('Update payment error:', error);
     return NextResponse.json(
-      { error: 'Failed to update payment: ' + error.message },
+      { error: safeErrorMessage(error, 'Failed to update payment') },
       { status: 500 }
     );
   }
@@ -332,7 +333,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error: any) {
     console.error('Delete payment error:', error);
     return NextResponse.json(
-      { error: 'Failed to delete payment: ' + error.message },
+      { error: safeErrorMessage(error, 'Failed to delete payment') },
       { status: 500 }
     );
   }

@@ -4,6 +4,7 @@ import { isCeo, isBranchManagerOrCeo } from '@/lib/roleChecks';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { checkOpportunityRecordAccess } from '@/lib/branchScopeGuard';
 import { isFinanceAndComplianceApproved, APPROVAL_REQUIRED_ERROR } from '@/lib/opportunityApprovalGate';
+import { safeErrorMessage } from '@/lib/apiError';
 
 async function createClientIfMissing(leadId: number, userId: number | null) {
   const [leadRows] = await sequelize.query(
@@ -140,7 +141,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error: any) {
     console.error('Error fetching opportunity:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch opportunity: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to fetch opportunity') },
       { status: 500 }
     );
   }
@@ -303,7 +304,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error: any) {
     console.error('Error updating opportunity:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to update opportunity: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to update opportunity') },
       { status: 500 }
     );
   }
@@ -424,7 +425,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   } catch (error: any) {
     console.error('Error deleting opportunity:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to delete opportunity: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to delete opportunity') },
       { status: 500 }
     );
   }

@@ -6,6 +6,7 @@ import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
 import { formatDocumentNumber } from '@/lib/documentNumbering';
 import { ensureClientActualNameColumn } from '@/lib/ensureClientActualNameColumn';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function POST(request: NextRequest) {
   const auth = requireAuth(request, ['agreements.create']);
@@ -194,7 +195,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error generating agreement:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to generate agreement: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to generate agreement') },
       { status: 500 }
     );
   }
@@ -245,7 +246,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Error fetching agreement:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch agreement: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to fetch agreement') },
       { status: 500 }
     );
   }

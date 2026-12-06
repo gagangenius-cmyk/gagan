@@ -5,6 +5,7 @@ import { notifyUser, notifyRole } from '@/lib/notify';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
 import { runOnce } from '@/lib/runOnce';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const ensureTable = async () => runOnce('api.complianceApprovals.ensureTable', async () => {
   await sequelize.query(`
@@ -135,7 +136,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Error fetching compliance approvals:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch compliance approvals: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to fetch compliance approvals') },
       { status: 500 }
     );
   }
@@ -243,7 +244,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error creating compliance approval:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to create compliance approval: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to create compliance approval') },
       { status: 500 }
     );
   }
@@ -383,7 +384,7 @@ export async function PUT(request: NextRequest) {
   } catch (error: any) {
     console.error('Error updating compliance approval:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to update compliance approval: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to update compliance approval') },
       { status: 500 }
     );
   }

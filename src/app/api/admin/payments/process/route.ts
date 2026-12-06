@@ -5,6 +5,7 @@ import { CrmcForumLeadsFeeCreationAttributes } from '@/models/CrmcForumLeadsFee'
 import { Crm3partyPaymentCreationAttributes } from '@/models/Crm3partyPayment';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { CACHE_TAGS, invalidateReportCaches } from '@/lib/reportCache';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function POST(request: NextRequest) {
   const auth = requireAuth(request, ['payments.view', 'payments.create', 'finance.view', 'finance.manage']);
@@ -126,7 +127,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Payment processing error:', error);
     return NextResponse.json(
-      { message: 'Failed to process payments: ' + error.message },
+      { message: safeErrorMessage(error, 'Failed to process payments') },
       { status: 500 }
     );
   }

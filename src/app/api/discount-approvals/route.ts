@@ -8,6 +8,7 @@ import { notifyUser, notifyRole } from '@/lib/notify';
 import { getDiscountTier, canApproveDiscountTier, discountTierLabel } from '@/lib/discountApproval';
 import { getDiscountTierThresholds } from '@/lib/discountTierConfig';
 import { parseLimit } from '@/lib/pagination';
+import { safeErrorMessage } from '@/lib/apiError';
 
 function getAuthenticatedUser(request: NextRequest) {
   const authorization = request.headers.get('authorization');
@@ -127,7 +128,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Error fetching discount approvals:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch discount approvals: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to fetch discount approvals') },
       { status: 500 }
     );
   }
@@ -318,7 +319,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error creating discount approval:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to create discount approval: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to create discount approval') },
       { status: 500 }
     );
   }
@@ -443,7 +444,7 @@ export async function PUT(request: NextRequest) {
   } catch (error: any) {
     console.error('Error updating discount approval:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to update discount approval: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to update discount approval') },
       { status: 500 }
     );
   }

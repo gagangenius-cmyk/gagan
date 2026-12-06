@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CrmWorkflowService } from '@/services/crm-workflow-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function POST(request: NextRequest) {
   try {
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error in finance review:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to process finance review: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to process finance review') },
       { status: 500 }
     );
   }

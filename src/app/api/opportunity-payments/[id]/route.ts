@@ -6,6 +6,7 @@ import { CrmcOpportunityPayments, CrmcOpportunityActivities } from '@/models';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // Only ever delete a blob we recognize as one of ours — never trust an
 // arbitrary stored URL string as safe to pass to a delete API.
@@ -215,7 +216,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error: any) {
     console.error('Error updating opportunity payment:', error);
     return NextResponse.json(
-      { error: 'Failed to update payment: ' + error.message },
+      { error: safeErrorMessage(error, 'Failed to update payment') },
       { status: 500 }
     );
   }

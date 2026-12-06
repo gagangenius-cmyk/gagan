@@ -5,6 +5,7 @@ import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { resolveBranchCurrency } from '@/lib/branchCurrency';
 import { formatDocumentNumber } from '@/lib/documentNumbering';
 import { isFinanceAndComplianceApproved, APPROVAL_REQUIRED_ERROR } from '@/lib/opportunityApprovalGate';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // Only these columns are allowed in the dynamic UPDATE to prevent accidental overwrites.
 const ALLOWED_LEAD_UPDATE_COLS = new Set([
@@ -157,7 +158,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Opportunity save error:', error);
     return NextResponse.json(
-      { message: 'Failed to save opportunity stage: ' + error.message },
+      { message: safeErrorMessage(error, 'Failed to save opportunity stage') },
       { status: 500 }
     );
   }
@@ -330,7 +331,7 @@ async function handleCompleteFlow(leadId: number, data: any, lead: any) {
     await t.rollback();
     console.error('Complete flow error:', error);
     return NextResponse.json(
-      { message: 'Failed to complete opportunity flow: ' + error.message },
+      { message: safeErrorMessage(error, 'Failed to complete opportunity flow') },
       { status: 500 }
     );
   }

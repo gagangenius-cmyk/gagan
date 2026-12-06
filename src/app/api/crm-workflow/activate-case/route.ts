@@ -3,6 +3,7 @@ import { CrmWorkflowService } from '@/services/crm-workflow-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
 import { sequelize } from '@/lib/sequelize';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function POST(request: NextRequest) {
   try {
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error activating case:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to activate case: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to activate case') },
       { status: 500 }
     );
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CrmWorkflowService } from '@/services/crm-workflow-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function POST(request: NextRequest) {
   try {
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error logging case note:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to log case note: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to log case note') },
       { status: 500 }
     );
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CrmcForumLeads } from '@/models';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function POST(request: NextRequest) {
   try {
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Opportunity creation error:', error);
     return NextResponse.json(
-      { message: 'Failed to create opportunity: ' + error.message },
+      { message: safeErrorMessage(error, 'Failed to create opportunity') },
       { status: 500 }
     );
   }

@@ -8,6 +8,7 @@ import { getDiscountTierThresholds } from '@/lib/discountTierConfig';
 import { notifyUser } from '@/lib/notify';
 import { logDataAccess } from '@/lib/dataAccessAudit';
 import { captureError } from '@/lib/errorTracking';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // roleName is the only reliable signal for CEO (see lib/roleChecks.ts: CEO
 // shares `type: 'director'` with Director/Founder/Super Admin, so a `type`
@@ -87,7 +88,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     console.error('Error fetching discount approval:', error);
     captureError(error, { route: '/api/discount-approvals/[id]' });
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch discount approval: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to fetch discount approval') },
       { status: 500 }
     );
   }
@@ -245,7 +246,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error: any) {
     console.error('Error updating discount approval:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to update discount approval: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to update discount approval') },
       { status: 500 }
     );
   }
@@ -291,7 +292,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   } catch (error: any) {
     console.error('Error deleting discount approval:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to delete discount approval: ' + error.message },
+      { success: false, error: safeErrorMessage(error, 'Failed to delete discount approval') },
       { status: 500 }
     );
   }

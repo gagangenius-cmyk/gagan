@@ -3251,7 +3251,7 @@ export class HRService {
       }
     }
 
-    const [, metadata] = await sequelize.query(
+    const [insertId] = await sequelize.query(
       `
         INSERT INTO crm_employee (
           name, email, cemail, mobile, cmobile, paddress, address, photo, dob,
@@ -3272,7 +3272,7 @@ export class HRService {
       { replacements: payload }
     );
 
-    const employeeId = (metadata as { insertId?: number }).insertId;
+    const employeeId = Number(insertId);
     return this.getEmployeeById(employeeId);
   }
 

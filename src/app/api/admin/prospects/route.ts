@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
         transaction
       });
 
-      const prospectId = (prospectResult as any).insertId;
+      const prospectId = Number(prospectResult);
 
       // Add initial remark if provided
       if (remark && remark.trim()) {

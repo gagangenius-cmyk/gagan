@@ -71,5 +71,5 @@ export async function POST(request: NextRequest) {
     }
   );
 
-  return NextResponse.json({ success: true, id: (insertResult as { insertId?: number })?.insertId });
+  return NextResponse.json({ success: true, id: Number(insertResult) });
 }

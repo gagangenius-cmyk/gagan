@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       message: 'Reassignment rule saved successfully',
-      ruleId: (result as any).insertId,
+      ruleId: Number(result),
     }, { status: 201 });
   } catch (error) {
     console.error('Error saving reassignment rule:', error);

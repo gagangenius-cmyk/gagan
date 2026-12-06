@@ -354,7 +354,7 @@ export class ClientPortalProductService {
     );
 
     await pushChatMessage(opportunityId, {
-      id: Number((result as { insertId?: number })?.insertId || 0),
+      id: Number(result) || 0,
       text,
       file: null,
       fromClient: true,
@@ -370,7 +370,7 @@ export class ClientPortalProductService {
     );
 
     await pushChatMessage(opportunityId, {
-      id: Number((result as { insertId?: number })?.insertId || 0),
+      id: Number(result) || 0,
       text,
       file: null,
       fromClient: false,

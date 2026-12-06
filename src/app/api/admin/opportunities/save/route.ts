@@ -204,7 +204,7 @@ async function handleCompleteFlow(leadId: number, data: any, lead: any, actorId:
       }
     ) as any;
 
-    const opportunityId = (oppMeta as any)?.insertId;
+    const opportunityId = Number(oppMeta);
     if (!opportunityId) throw new Error('Failed to create opportunity record — insertId missing');
 
     // Create payment record
@@ -283,7 +283,7 @@ async function handleCompleteFlow(leadId: number, data: any, lead: any, actorId:
       }
     ) as any;
 
-    const agreementId = (agreementMeta as any)?.insertId;
+    const agreementId = Number(agreementMeta);
     if (!agreementId) throw new Error('Failed to create agreement record — insertId missing');
 
     const branchCurrency = await resolveBranchCurrency(lead.branch);

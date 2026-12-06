@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: 'Lead reassignment created successfully',
-      data: { id: (reassignmentResult as any).insertId }
+      data: { id: Number(reassignmentResult) }
     }, { status: 201 });
   } catch (error) {
     console.error('Error creating lead reassignment:', error);

@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
-    const [result] = await sequelize.query(`
+    const [insertId] = await sequelize.query(`
       INSERT INTO crm_opportunity_compliance_approvals (
         leadId, opportunityId, signedAgreementUrl, clientSignature, signatureDate,
         status, submittedBy, submittedAt, createdAt, updatedAt
@@ -195,7 +195,8 @@ export async function POST(request: NextRequest) {
         now,
         now,
         now
-      ]
+      ],
+      type: QueryTypes.INSERT,
     });
 
     // Record the counselor's conversation summary now, at submission time —
@@ -244,7 +245,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: 'Signed agreement submitted for compliance approval',
-      data: { id: (result as any).insertId }
+      data: { id: Number(insertId) }
     }, { status: 201 });
   } catch (error: any) {
     console.error('Error creating compliance approval:', error);
@@ -266,7 +267,7 @@ export async function PUT(request: NextRequest) {
     const id = searchParams.get('id');
     const body = await request.json();
 
-    if (!id) {
+    if (!id || !/^\d+$/.test(id)) {
       return NextResponse.json(
         { success: false, error: 'Compliance approval ID is required' },
         { status: 400 }

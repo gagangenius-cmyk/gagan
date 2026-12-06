@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
       ]
     });
 
-    const agreementId = (agreementResult as any).insertId;
+    const agreementId = Number(agreementResult);
 
     // Reformat now that the row's own auto-increment id is known — the
     // `content` column still has the pending placeholder embedded in its text,

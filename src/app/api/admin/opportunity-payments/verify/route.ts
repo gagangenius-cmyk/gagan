@@ -95,14 +95,22 @@ export async function PUT(request: NextRequest) {
          SET finance_status = :financeStatus,
              finance_reviewed_by = :accountId,
              finance_reviewed_at = NOW(),
-             workflow_status = :workflowStatus,
+             -- Compliance may already have approved; only then is the case a client.
+             workflow_status = CASE
+               WHEN :financeStatus <> 'approved' THEN 'finance_review_failed'
+               WHEN compliance_status = 'approved' THEN 'client'
+               ELSE 'pending_compliance'
+             END,
+             case_activated_at = CASE
+               WHEN :financeStatus = 'approved' AND compliance_status = 'approved' THEN COALESCE(case_activated_at, NOW())
+               ELSE case_activated_at
+             END,
              updated_at = NOW()
          WHERE opportunity_id = :opportunityId`,
         {
           replacements: {
             financeStatus: status === 'verified' ? 'approved' : 'rejected',
             accountId: currentUser?.id || null,
-            workflowStatus: status === 'verified' ? 'pending_compliance' : 'finance_review_failed',
             opportunityId: payment.opportunityId,
           },
           type: QueryTypes.UPDATE,

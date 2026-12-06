@@ -9,6 +9,7 @@
 
 x-app-env: &app-env
   NODE_ENV: production
+  TZ: UTC  # must match the database clock (see Dockerfile.prod)
   DATABASE_URL: mysql://${DB_USER}:${DB_PASSWORD}@mysql:3306/${DB_NAME}
   REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
   # nginx overwrites X-Real-IP with the real client IP (Cloudflare-aware).
@@ -101,6 +102,7 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
       - --max-connections=300
       - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL:-1G}
       - --slow-query-log=ON

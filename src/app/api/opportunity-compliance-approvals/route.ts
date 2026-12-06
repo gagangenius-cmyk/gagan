@@ -370,16 +370,25 @@ export async function PUT(request: NextRequest) {
           UPDATE crm_opportunity_workflow_reviews
           SET compliance_status = ?,
               compliance_reviewed_at = ?,
-              workflow_status = ?,
-              case_activated_at = ?,
+              -- The case becomes a client only once Finance has approved too.
+              workflow_status = CASE
+                WHEN ? <> 'approved' THEN 'compliance_review_failed'
+                WHEN finance_status = 'approved' THEN 'client'
+                ELSE 'pending_finance_review'
+              END,
+              case_activated_at = CASE
+                WHEN ? = 'approved' AND finance_status = 'approved' THEN COALESCE(case_activated_at, ?)
+                ELSE NULL
+              END,
               updated_at = ?
           WHERE opportunity_id = ?
         `, {
           replacements: [
             body.status,
             now,
-            body.status === 'approved' ? 'client' : 'compliance_review_failed',
-            body.status === 'approved' ? now : null,
+            body.status,
+            body.status,
+            now,
             now,
             approval.opportunityId,
           ]

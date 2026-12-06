@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { sendEmail } from '@/lib/mailer';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // Emails an already-generated letter PDF (base64, produced client-side by CRMLettersModule's
 // existing jsPDF/html2canvas pipeline - see downloadPDF/emailToEmployee) as an attachment,
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to send email';
+    const message = safeErrorMessage(error, 'Failed to send email');
     console.error('Failed to send HR letter email:', error);
     return NextResponse.json({ error: message }, { status: 502 });
   }

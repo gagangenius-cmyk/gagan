@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error processing lead intake:', error);
     captureError(error, { route: '/api/lead-intake' });
-    return NextResponse.json({ error: 'Internal server error', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -161,7 +161,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ message: 'Available actions: system-stats, counselors, rules' });
   } catch (error: any) {
     console.error('Error in lead intake GET:', error);
-    return NextResponse.json({ error: 'Internal server error', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 

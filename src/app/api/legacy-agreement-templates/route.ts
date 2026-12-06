@@ -5,6 +5,7 @@ import {
   type LegacyAgreementSection,
 } from '@/lib/legacyAgreementTemplates';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 function parseSection(value: string | null): LegacyAgreementSection | undefined {
   if (value === 'contract' || value === 'annexureA' || value === 'annexureB') return value;
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Error loading legacy agreement templates:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to load legacy agreement templates' },
+      { success: false, error: safeErrorMessage(error, 'Failed to load legacy agreement templates') },
       { status: 500 }
     );
   }

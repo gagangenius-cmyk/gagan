@@ -5,6 +5,7 @@ import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { canViewAllBranches } from '@/lib/roleChecks';
 import { CACHE_TAGS } from '@/lib/reportCache';
+import { safeErrorMessage } from '@/lib/apiError';
 
 let dbInitialized = false;
 const ensureDB = async () => {
@@ -286,6 +287,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(data);
   } catch (error: any) {
     console.error('[monitoring] error:', error);
-    return NextResponse.json({ error: 'Internal server error', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

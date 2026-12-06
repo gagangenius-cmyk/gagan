@@ -6,6 +6,7 @@ import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { resolveLeadReferenceId } from '@/lib/leadReferenceResolver';
 import { checkForDuplicate, normalizePhone } from '@/lib/duplicateLeadCheck';
 import { recordLeadAssignment } from '@/lib/leadRemarks';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const SAMPLE_ROWS = [
   {
@@ -363,7 +364,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Lead bulk-upload error:', error);
-    const message = error instanceof Error ? error.message : 'Failed to import leads';
+    const message = safeErrorMessage(error, 'Failed to import leads');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

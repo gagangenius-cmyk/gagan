@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isCeo } from '@/lib/roleChecks';
 import { getAssignmentRuleById, updateAssignmentRule, deleteAssignmentRule } from '@/lib/assignmentRuleEngine';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = requireAuth(request, ['transfers.manage']);
@@ -41,7 +42,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error) {
     console.error('Error updating assignment rule:', error);
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Failed to update assignment rule' },
+      { success: false, error: safeErrorMessage(error, 'Failed to update assignment rule') },
       { status: 400 }
     );
   }

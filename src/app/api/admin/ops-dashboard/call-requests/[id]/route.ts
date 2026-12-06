@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { CrmCallRequest } from '@/models';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { connectDB } from '@/lib/sequelize';
+import { safeErrorMessage } from '@/lib/apiError';
 
 let dbReady = false;
 const ensureDB = async () => {
@@ -40,6 +41,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ success: true, data: record });
   } catch (error: any) {
     console.error('Failed to update call request:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Failed to update call request' }, { status: 500 });
+    return NextResponse.json({ success: false, error: safeErrorMessage(error, 'Failed to update call request') }, { status: 500 });
   }
 }

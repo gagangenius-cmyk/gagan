@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const letterTypes = ['relieving', 'experience'] as const;
 type LetterType = typeof letterTypes[number];
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(letter, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to generate HR letter';
+    const message = safeErrorMessage(error, 'Failed to generate HR letter');
     console.error('Failed to generate HR letter:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

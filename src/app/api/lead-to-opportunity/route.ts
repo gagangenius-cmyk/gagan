@@ -13,6 +13,7 @@ import { getAdminFeeAmount } from '@/lib/receiptTemplate';
 import { ensurePayHistoryAdminFeeColumns } from '@/lib/ensurePayHistoryAdminFeeColumns';
 import { ensureClientActualNameColumn } from '@/lib/ensureClientActualNameColumn';
 import crypto from 'crypto';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const LEAD_FLOW_ATTRIBUTES = [
   'id',
@@ -1175,7 +1176,7 @@ function getErrorMessage(error: unknown): string {
     const fieldErrors = error.errors.map((e) => `${e.path || 'field'}: ${e.message}${e.value !== undefined ? ` (got: ${JSON.stringify(e.value)})` : ''}`);
     return fieldErrors.length > 0 ? fieldErrors.join('; ') : error.message;
   }
-  return error instanceof Error ? error.message : 'Unknown error';
+  return safeErrorMessage(error, 'Unknown error');
 }
 
 function normalizeLeadId(value: unknown): number | null {

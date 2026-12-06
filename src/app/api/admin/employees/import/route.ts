@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const departmentMap: Record<string, number> = {
   sales: 1,
@@ -133,7 +134,7 @@ export async function POST(request: NextRequest) {
       message: `${created.length} employee${created.length === 1 ? '' : 's'} imported${errors.length ? `, ${errors.length} failed` : ''}.`,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to import employees';
+    const message = safeErrorMessage(error, 'Failed to import employees');
     console.error('Employee import error:', error);
     return NextResponse.json({ error: message }, { status: 500 });
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PROService } from '@/services/pro-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const categories = ['Health', 'Vehicle', 'Office', 'Workmen Compensation', 'Other'] as const;
 const statuses = ['Active', 'Expiring', 'Expired', 'Cancelled'] as const;
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to create insurance record';
+    const message = safeErrorMessage(error, 'Failed to create insurance record');
     console.error('Failed to create insurance record:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }
@@ -120,7 +121,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json(updated);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to update insurance record';
+    const message = safeErrorMessage(error, 'Failed to update insurance record');
     console.error('Failed to update insurance record:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

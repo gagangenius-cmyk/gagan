@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const leavingReasons = ['Better Opportunity', 'Salary', 'Relocation', 'Personal', 'Termination', 'Other'] as const;
 type LeavingReason = typeof leavingReasons[number];
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to submit exit interview';
+    const message = safeErrorMessage(error, 'Failed to submit exit interview');
     console.error('Failed to submit exit interview:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

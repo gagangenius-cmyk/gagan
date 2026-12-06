@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { previewLeadAssignment, findMatchingRule } from '@/lib/assignmentRuleEngine';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // "Test this rule" panel in the admin UI: given a hypothetical lead's
 // attributes, report which rule (if any) would fire and who would receive
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error previewing assignment rule:', error);
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Failed to preview assignment' },
+      { success: false, error: safeErrorMessage(error, 'Failed to preview assignment') },
       { status: 400 }
     );
   }

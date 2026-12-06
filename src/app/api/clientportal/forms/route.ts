@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireClientAuth, isClientAuthError } from '@/lib/clientApiAuth';
 import { ClientPortalProductService } from '@/services/client-portal-product-service';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(request: NextRequest) {
   const client = requireClientAuth(request);
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
     const submissions = await ClientPortalProductService.listFormSubmissions(client.leadId);
     return NextResponse.json({ submissions });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to load form submissions';
+    const message = safeErrorMessage(error, 'Failed to load form submissions');
     return NextResponse.json({ error: message }, { status: 403 });
   }
 }
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
     const result = await ClientPortalProductService.submitForm(client.leadId, body.opportunityId ?? null, body.formKey, body.data);
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to submit form';
+    const message = safeErrorMessage(error, 'Failed to submit form');
     return NextResponse.json({ error: message }, { status: 403 });
   }
 }

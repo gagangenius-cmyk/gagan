@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { listAssignmentRules, createAssignmentRule, AssignmentRuleInput } from '@/lib/assignmentRuleEngine';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // CRUD for enterprise-style Lead Assignment Rules (Zoho/Salesforce concept):
 // an ordered list of condition -> owner rules evaluated by
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error creating assignment rule:', error);
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Failed to create assignment rule' },
+      { success: false, error: safeErrorMessage(error, 'Failed to create assignment rule') },
       { status: 400 }
     );
   }

@@ -3,6 +3,7 @@ import { sequelize, connectDB } from '@/lib/sequelize';
 import { QueryTypes } from 'sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
+import { safeErrorMessage } from '@/lib/apiError';
 
 let dbReady = false;
 async function ensureDB() {
@@ -58,6 +59,6 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ data: rows });
   } catch (err: any) {
     console.error('[clients/balances] error:', err.message);
-    return NextResponse.json({ error: err.message, data: [] }, { status: 500 });
+    return NextResponse.json({ error: safeErrorMessage(err, 'Request failed'), data: [] }, { status: 500 });
   }
 }

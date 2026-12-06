@@ -3,6 +3,7 @@ import { sequelize } from '@/lib/sequelize';
 import { verifyToken } from '@/lib/auth';
 import { isCeo } from '@/lib/roleChecks';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['leads.view']);
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: false,
       message: 'Lead CRUD test failed',
-      error: error.message,
+      error: safeErrorMessage(error, 'Request failed'),
       timestamp: new Date().toISOString()
     }, { status: 500 });
   }
@@ -134,7 +135,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: false,
       message: 'Lead creation failed',
-      error: error.message,
+      error: safeErrorMessage(error, 'Request failed'),
       timestamp: new Date().toISOString()
     }, { status: 500 });
   }
@@ -223,7 +224,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({
       success: false,
       message: 'Lead update failed',
-      error: error.message,
+      error: safeErrorMessage(error, 'Request failed'),
       timestamp: new Date().toISOString()
     }, { status: 500 });
   }
@@ -281,7 +282,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({
       success: false,
       message: 'Lead deletion failed',
-      error: error.message,
+      error: safeErrorMessage(error, 'Request failed'),
       timestamp: new Date().toISOString()
     }, { status: 500 });
   }

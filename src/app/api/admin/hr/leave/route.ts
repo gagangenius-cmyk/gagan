@@ -5,6 +5,7 @@ import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { getActiveLeaveTypeNames } from '@/lib/leaveTypes';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const reviewStatuses = ['Approved', 'Rejected', 'Cancelled'] as const;
 
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to apply HR leave';
+    const message = safeErrorMessage(error, 'Failed to apply HR leave');
     console.error('Failed to apply HR leave:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }
@@ -141,7 +142,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json(updated);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to review HR leave';
+    const message = safeErrorMessage(error, 'Failed to review HR leave');
     console.error('Failed to review HR leave:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }
@@ -166,7 +167,7 @@ export async function PATCH(request: NextRequest) {
     const balances = await HRService.creditCompensatoryLeave(employeeId, days, year);
     return NextResponse.json({ balances });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to credit Comp Off days';
+    const message = safeErrorMessage(error, 'Failed to credit Comp Off days');
     console.error('Failed to credit Comp Off days:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

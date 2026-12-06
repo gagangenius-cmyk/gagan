@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
 import { sequelize, connectDB } from '@/lib/sequelize';
-import { verifyToken, verifyPassword, hashPassword } from '@/lib/auth';
+import { verifyPassword, hashPassword } from '@/lib/auth';
+import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { checkRateLimit, recordFailedAttempt, clearRateLimit } from '@/lib/rateLimiter';
 import { HRService } from '@/services/hr-service';
 
 let dbReady = false;
@@ -11,11 +13,18 @@ export async function POST(request: NextRequest) {
   await ensureDB();
   await HRService.ensureEmployeeCoreColumns();
 
-  const token =
-    request.cookies.get('auth-token')?.value ||
-    request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  const currentUser = token ? verifyToken(token) : null;
-  if (!currentUser?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const currentUser = requireAuth(request);
+  if (isAuthError(currentUser)) return currentUser;
+
+  // A stolen session must not be able to brute-force the current password.
+  const rateLimitKey = `change-password:${currentUser.id}`;
+  const rateLimit = await checkRateLimit(rateLimitKey);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many attempts. Please try again later.' },
+      { status: 429, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } },
+    );
+  }
 
   const { currentPassword, newPassword } = await request.json().catch(() => ({}));
   if (!currentPassword || !newPassword) {
@@ -34,8 +43,10 @@ export async function POST(request: NextRequest) {
   const passwordOk = stored ? await verifyPassword(currentPassword, stored).catch(() => false) : false;
 
   if (!passwordOk) {
+    await recordFailedAttempt(rateLimitKey);
     return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 });
   }
+  await clearRateLimit(rateLimitKey);
 
   const newHash = await hashPassword(newPassword);
   await sequelize.query(

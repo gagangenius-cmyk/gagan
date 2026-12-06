@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isCeoOrDirectorOfSales } from '@/lib/roleChecks';
 import { getTargetProgress, getSubordinateIds } from '@/lib/targetAssignment';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request);
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error computing target progress:', error);
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Failed to compute progress' },
+      { success: false, error: safeErrorMessage(error, 'Failed to compute progress') },
       { status: 400 }
     );
   }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { HRService } from '@/services/hr-service';
 import { connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
     const result = await HRService.resetEmployeePassword(id);
     return NextResponse.json(result);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to reset password';
+    const message = safeErrorMessage(error, 'Failed to reset password');
     console.error('Error resetting employee password:', error);
     return NextResponse.json({ error: message }, { status: 500 });
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RenewalReminderService, renewalReminderRules } from '@/services/renewal-reminder-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['pro.view']);
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to fetch renewal reminder data';
+    const message = safeErrorMessage(error, 'Failed to fetch renewal reminder data');
     console.error('Failed to fetch renewal reminder data:', error);
     return NextResponse.json({ error: message }, { status: 500 });
   }
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to run renewal reminder scan';
+    const message = safeErrorMessage(error, 'Failed to run renewal reminder scan');
     console.error('Failed to run renewal reminder scan:', error);
     return NextResponse.json({ error: message }, { status: 500 });
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireClientAuth, isClientAuthError } from '@/lib/clientApiAuth';
 import { ClientPortalService } from '@/services/client-portal-service';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(request: NextRequest) {
   const client = requireClientAuth(request);
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
     const lead = await ClientPortalService.getMe(client.leadId);
     return NextResponse.json({ profile: lead });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to load profile';
+    const message = safeErrorMessage(error, 'Failed to load profile');
     return NextResponse.json({ error: message }, { status: 403 });
   }
 }

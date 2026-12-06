@@ -4,6 +4,7 @@ import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { connectDB } from '@/lib/sequelize';
 import { Op, type WhereOptions } from 'sequelize';
 import type { CrmOpsAssignmentAttributes } from '@/models';
+import { safeErrorMessage } from '@/lib/apiError';
 
 let dbReady = false;
 const ensureDB = async () => {
@@ -63,7 +64,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, count: rows.length, data: rows });
   } catch (error: any) {
     console.error('Failed to list ops assignments:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Failed to list assignments' }, { status: 500 });
+    return NextResponse.json({ success: false, error: safeErrorMessage(error, 'Failed to list assignments') }, { status: 500 });
   }
 }
 
@@ -103,6 +104,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data: record }, { status: 201 });
   } catch (error: any) {
     console.error('Failed to create ops assignment:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Failed to create assignment' }, { status: 500 });
+    return NextResponse.json({ success: false, error: safeErrorMessage(error, 'Failed to create assignment') }, { status: 500 });
   }
 }

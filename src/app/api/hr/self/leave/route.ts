@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { HRService, type HRLeaveType } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { getActiveLeaveTypeNames } from '@/lib/leaveTypes';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const hrLeaveAccessPermissions = ['hr.view', 'hr.create', 'hr.update'];
 const hasHrLeaveAccess = (auth: { permissions?: string[] }) => Boolean(
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to apply for leave';
+    const message = safeErrorMessage(error, 'Failed to apply for leave');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
@@ -106,7 +107,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json(updated);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to update leave application';
+    const message = safeErrorMessage(error, 'Failed to update leave application');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

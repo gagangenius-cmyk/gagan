@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const itemStatuses = ['Pending', 'Completed', 'Waived'] as const;
 type ItemStatus = typeof itemStatuses[number];
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to assign exit checklist';
+    const message = safeErrorMessage(error, 'Failed to assign exit checklist');
     console.error('Failed to assign exit checklist:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }
@@ -76,7 +77,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json(updated);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to update exit checklist item';
+    const message = safeErrorMessage(error, 'Failed to update exit checklist item');
     console.error('Failed to update exit checklist item:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

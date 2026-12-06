@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken, type User } from '@/lib/auth';
 import { HRJoiningExitService } from '@/services/hr-joining-exit-service';
+import { safeErrorMessage } from '@/lib/apiError';
 
 type Context = { params: Promise<{ path: string[] }> };
 const bodyOf = async (request: NextRequest) => request.json().catch(() => ({})) as Promise<Record<string, unknown>>;
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest, { params }: Context) {
     // Self-service: any authenticated employee may check their own resignation status.
     if (path.join('/') === 'exit/my-status') { const exitRequest = await HRJoiningExitService.getMyLatestExit(String(user.id)); return NextResponse.json({ request: exitRequest }); }
     return NextResponse.json({ error: 'Unknown HR workflow endpoint' }, { status: 404 });
-  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Failed to load HR workflow' }, { status: 500 }); }
+  } catch (error) { return NextResponse.json({ error: safeErrorMessage(error, 'Failed to load HR workflow') }, { status: 500 }); }
 }
 
 export async function POST(request: NextRequest, { params }: Context) {
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     if (path[0] === 'exit' && path[1] === 'terminate' && path[2]) { if (!user || !isDosOrManager(user)) return forbidden(); const reason = String(body.reason || '').trim(); if (!reason) return NextResponse.json({ error: 'reason is required' }, { status: 400 }); return NextResponse.json({ request: await HRJoiningExitService.createExit({ employee_id: path[2], submitted_by: String(user.id), reason, requested_lwd: body.requested_lwd ? String(body.requested_lwd) : undefined, notes: body.notes ? String(body.notes) : undefined }, 'Termination') }, { status: 201 }); }
     if (path[0] === 'exit' && path[1] === 'interview' && path[2]) { if (!user || !isHr(user)) return forbidden(); const exitRequestId = String(path[2] || body.exit_request_id || ''); if (!exitRequestId) return NextResponse.json({ error: 'exit_request_id is required' }, { status: 400 }); const result = await HRJoiningExitService.completeExit(exitRequestId, body.exit_interview_id ? String(body.exit_interview_id) : undefined); return result ? NextResponse.json({ request: result, message: 'Exit completed and F&F notification queued' }) : missing(); }
     return NextResponse.json({ error: 'Unknown HR workflow endpoint' }, { status: 404 });
-  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Failed to process HR workflow' }, { status: 400 }); }
+  } catch (error) { return NextResponse.json({ error: safeErrorMessage(error, 'Failed to process HR workflow') }, { status: 400 }); }
 }
 
 export async function PUT(request: NextRequest, { params }: Context) {
@@ -82,9 +83,9 @@ export async function PUT(request: NextRequest, { params }: Context) {
         const exitRequest = await HRJoiningExitService.withdrawExit(path[1], String(user.id));
         return exitRequest ? NextResponse.json({ request: exitRequest }) : missing();
       } catch (error) {
-        return NextResponse.json({ error: error instanceof Error ? error.message : 'Failed to withdraw resignation' }, { status: 400 });
+        return NextResponse.json({ error: safeErrorMessage(error, 'Failed to withdraw resignation') }, { status: 400 });
       }
     }
     return NextResponse.json({ error: 'Unknown HR workflow endpoint' }, { status: 404 });
-  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Failed to update HR workflow' }, { status: 400 }); }
+  } catch (error) { return NextResponse.json({ error: safeErrorMessage(error, 'Failed to update HR workflow') }, { status: 400 }); }
 }

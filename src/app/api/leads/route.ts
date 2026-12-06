@@ -12,6 +12,7 @@ import { recordLeadAssignment } from '@/lib/leadRemarks'
 import { ensureClientActualNameColumn } from '@/lib/ensureClientActualNameColumn'
 import { buildDefaultLeadData, insertLeadRecord } from '@/lib/leadDefaults'
 import { captureError } from '@/lib/errorTracking'
+import { safeErrorMessage } from '@/lib/apiError';
 
 interface CountResult {
   total: number
@@ -822,7 +823,7 @@ export async function POST(request: NextRequest) {
       )
     } catch (error) {
       return NextResponse.json(
-        { error: error instanceof Error ? error.message : 'Invalid lead reference value' },
+        { error: safeErrorMessage(error, 'Invalid lead reference value') },
         { status: 422 }
       )
     }
@@ -983,7 +984,7 @@ export async function PUT(request: NextRequest) {
             updateValues.push(await resolveLeadReferenceId(key, data[key]))
           } catch (error) {
             return NextResponse.json(
-              { error: error instanceof Error ? error.message : 'Invalid lead reference value' },
+              { error: safeErrorMessage(error, 'Invalid lead reference value') },
               { status: 422 }
             )
           }

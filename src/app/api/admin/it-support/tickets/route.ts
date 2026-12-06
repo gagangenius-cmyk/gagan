@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ITSupportService, ITSupportCategories, ITSupportPriorities, type ITSupportCategory, type ITSupportPriority } from '@/services/it-support-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const isCategory = (value: unknown): value is ITSupportCategory =>
   typeof value === 'string' && (ITSupportCategories as readonly string[]).includes(value);
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to raise IT support ticket';
+    const message = safeErrorMessage(error, 'Failed to raise IT support ticket');
     console.error('Failed to raise IT support ticket:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

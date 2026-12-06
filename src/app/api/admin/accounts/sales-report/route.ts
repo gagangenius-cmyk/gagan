@@ -4,6 +4,7 @@ import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isCeo, isBranchManagerOrCeo, isFinanceOrAccounts, isCounsellor } from '@/lib/roleChecks';
 import { getSalesReportData } from '@/lib/salesReportData';
+import { safeErrorMessage } from '@/lib/apiError';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -94,6 +95,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('[sales-report] error:', error);
-    return NextResponse.json({ error: 'Internal server error', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

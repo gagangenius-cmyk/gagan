@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 type LineItem = { label: string; amount: number };
 
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(payslip, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to generate payslip';
+    const message = safeErrorMessage(error, 'Failed to generate payslip');
     console.error('Failed to generate payslip:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

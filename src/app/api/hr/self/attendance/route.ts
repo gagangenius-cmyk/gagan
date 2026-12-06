@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const breakTypes = ['Lunch Break', 'Prayer Break', 'Short Break'] as const;
 type BreakType = typeof breakTypes[number];
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'action must be clock-in, clock-out, break-start, or break-end' }, { status: 400 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to update attendance';
+    const message = safeErrorMessage(error, 'Failed to update attendance');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

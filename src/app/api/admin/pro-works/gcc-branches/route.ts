@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PROService } from '@/services/pro-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const countries = ['UAE', 'Saudi Arabia', 'Qatar', 'Bahrain', 'Kuwait', 'Oman'] as const;
 const statuses = ['Active', 'Inactive', 'Renewal Pending'] as const;
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to create GCC branch document';
+    const message = safeErrorMessage(error, 'Failed to create GCC branch document');
     console.error('Failed to create GCC branch document:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }
@@ -119,7 +120,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json(updated);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to update GCC branch document';
+    const message = safeErrorMessage(error, 'Failed to update GCC branch document');
     console.error('Failed to update GCC branch document:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

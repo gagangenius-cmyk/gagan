@@ -4,6 +4,7 @@ import { resolveLeadAutoAssignment } from '@/lib/leadAutoAssignment';
 import { verifyToken } from '@/lib/auth';
 import { QueryTypes } from 'sequelize';
 import { checkForDuplicate, findExistingLead } from '@/lib/duplicateLeadCheck';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function POST(request: NextRequest) {
   try {
@@ -170,7 +171,7 @@ export async function POST(request: NextRequest) {
     console.error('Error creating lead:', error);
     return NextResponse.json({
       success: false,
-      error: error.message
+      error: safeErrorMessage(error, 'Request failed')
     }, { status: 500 });
   }
 }
@@ -200,7 +201,7 @@ export async function GET(request: NextRequest) {
     console.error('Error fetching leads:', error);
     return NextResponse.json({
       success: false,
-      error: error.message
+      error: safeErrorMessage(error, 'Request failed')
     }, { status: 500 });
   }
 }

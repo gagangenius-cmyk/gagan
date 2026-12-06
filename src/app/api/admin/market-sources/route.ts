@@ -3,6 +3,7 @@ import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isCeo } from '@/lib/roleChecks';
 import { CrmSource, CrmSourceAttributes } from '@/models';
 import { Op } from 'sequelize';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['marketing.manage']);
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       { 
         error: 'Failed to fetch sources', 
-        details: error instanceof Error ? error.message : 'Unknown error',
+        details: safeErrorMessage(error, 'Unknown error'),
         stack: error instanceof Error ? error.stack : undefined
       },
       { status: 500 }

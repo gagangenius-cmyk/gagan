@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { ClientPortalService } from '@/services/client-portal-service';
 import { checkLeadBranchScope, checkLeadRecordAccess } from '@/lib/branchScopeGuard';
+import { safeErrorMessage } from '@/lib/apiError';
 
 type Context = { params: Promise<{ leadId: string }> };
 
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest, { params }: Context) {
       } : null,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to load client credentials';
+    const message = safeErrorMessage(error, 'Failed to load client credentials');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
@@ -60,7 +61,7 @@ export async function POST(request: NextRequest, { params }: Context) {
       loginUrl: `${request.nextUrl.origin}/clientportal/login`,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to generate client credentials';
+    const message = safeErrorMessage(error, 'Failed to generate client credentials');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

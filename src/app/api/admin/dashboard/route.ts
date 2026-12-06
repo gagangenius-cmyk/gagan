@@ -5,6 +5,7 @@ import { sequelize, connectDB } from '@/lib/sequelize';
 import { getBranchTaxInfo } from '@/lib/branchTax';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { CACHE_TAGS } from '@/lib/reportCache';
+import { safeErrorMessage } from '@/lib/apiError';
 
 let dbInitialized = false;
 const ensureDBConnection = async () => {
@@ -549,7 +550,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Dashboard API error:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch dashboard data', details: error.message },
+      { success: false, error: 'Failed to fetch dashboard data' },
       { status: 500 }
     );
   }

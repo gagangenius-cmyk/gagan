@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ITSupportService, TicketAccessError } from '@/services/it-support-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(
   request: NextRequest,
@@ -14,7 +15,7 @@ export async function GET(
     return NextResponse.json({ comments });
   } catch (error) {
     if (error instanceof TicketAccessError) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
+      return NextResponse.json({ error: safeErrorMessage(error, 'Request failed') }, { status: 403 });
     }
     console.error('Failed to fetch IT support ticket comments:', error);
     return NextResponse.json({ error: 'Failed to fetch ticket comments' }, { status: 500 });
@@ -35,9 +36,9 @@ export async function POST(
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
     if (error instanceof TicketAccessError) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
+      return NextResponse.json({ error: safeErrorMessage(error, 'Request failed') }, { status: 403 });
     }
-    const message = error instanceof Error ? error.message : 'Failed to add comment';
+    const message = safeErrorMessage(error, 'Failed to add comment');
     console.error('Failed to add IT support ticket comment:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

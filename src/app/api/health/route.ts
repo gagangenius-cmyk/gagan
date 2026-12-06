@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sequelize } from '@/lib/sequelize';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // Standard uptime/readiness endpoint - deliberately public (no requireAuth):
 // load balancers, container orchestrators, and external uptime monitors
@@ -24,7 +25,7 @@ async function checkDatabase(): Promise<{ connected: boolean; latencyMs: number;
     return {
       connected: false,
       latencyMs: Date.now() - start,
-      error: error instanceof Error ? error.message : 'Unknown database error',
+      error: safeErrorMessage(error, 'Unknown database error'),
     };
   }
 }

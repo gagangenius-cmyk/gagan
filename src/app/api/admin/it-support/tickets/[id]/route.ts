@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ITSupportService, TicketAccessError } from '@/services/it-support-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import type { User } from '@/lib/auth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const actionPermissionMap: Record<string, string> = {
   approve_manager: 'it.approve.manager',
@@ -32,9 +33,9 @@ export async function GET(
     return NextResponse.json(detail);
   } catch (error) {
     if (error instanceof TicketAccessError) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
+      return NextResponse.json({ error: safeErrorMessage(error, 'Request failed') }, { status: 403 });
     }
-    const message = error instanceof Error ? error.message : 'Failed to fetch ticket';
+    const message = safeErrorMessage(error, 'Failed to fetch ticket');
     const status = message === 'Ticket not found' ? 404 : 500;
     console.error('Failed to fetch IT support ticket:', error);
     return NextResponse.json({ error: message }, { status });
@@ -91,7 +92,7 @@ export async function PUT(
         return NextResponse.json({ error: 'action is invalid' }, { status: 400 });
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to update ticket';
+    const message = safeErrorMessage(error, 'Failed to update ticket');
     console.error('Failed to update IT support ticket:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

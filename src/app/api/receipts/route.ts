@@ -10,6 +10,7 @@ import { notifyRole } from '@/lib/notify';
 import { getAdminFeeAmount } from '@/lib/receiptTemplate';
 import { ensurePayHistoryAdminFeeColumns } from '@/lib/ensurePayHistoryAdminFeeColumns';
 import { ensureClientActualNameColumn } from '@/lib/ensureClientActualNameColumn';
+import { safeErrorMessage } from '@/lib/apiError';
 
 let payHistoryProofColumnReady: Promise<void> | null = null;
 const ensurePayHistoryProofColumn = async () => {
@@ -513,8 +514,7 @@ export async function POST(request: NextRequest) {
     console.error('Error generating receipt:', error);
     return NextResponse.json(
       {
-        error: 'Failed to generate receipt',
-        details: error.message 
+        error: 'Failed to generate receipt' 
       },
       { status: 500 }
     );
@@ -611,8 +611,7 @@ export async function GET(request: NextRequest) {
     console.error('Error fetching receipts:', error);
     return NextResponse.json(
       { 
-        error: 'Failed to fetch receipts', 
-        details: error.message 
+        error: 'Failed to fetch receipts' 
       },
       { status: 500 }
     );

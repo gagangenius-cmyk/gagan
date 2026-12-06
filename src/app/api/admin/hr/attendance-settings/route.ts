@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -42,7 +43,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ ...result, dayNames: result.days.map((d) => DAY_NAMES[d]) });
   } catch (error) {
     console.error('Failed to update attendance settings:', error);
-    const message = error instanceof Error ? error.message : 'Failed to update attendance settings';
+    const message = safeErrorMessage(error, 'Failed to update attendance settings');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

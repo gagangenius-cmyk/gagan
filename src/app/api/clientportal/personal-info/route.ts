@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireClientAuth, isClientAuthError } from '@/lib/clientApiAuth';
 import { ClientPortalProductService } from '@/services/client-portal-product-service';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // Not opportunity-scoped - a client's personal info is one record shared across all their
 // products, unlike the per-opportunity pages under /api/clientportal/[opportunityId]/*.
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
     const info = await ClientPortalProductService.getPersonalInfo(client.leadId);
     return NextResponse.json(info);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to load personal information';
+    const message = safeErrorMessage(error, 'Failed to load personal information');
     return NextResponse.json({ error: message }, { status: 403 });
   }
 }
@@ -33,7 +34,7 @@ export async function PATCH(request: NextRequest) {
     const result = await ClientPortalProductService.requestProfileChange(client.leadId, body.field, body.value.trim());
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to submit change request';
+    const message = safeErrorMessage(error, 'Failed to submit change request');
     return NextResponse.json({ error: message }, { status: 403 });
   }
 }

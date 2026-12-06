@@ -8,6 +8,7 @@ import { PROService } from '@/services/pro-service';
 import { RenewalReminderService } from '@/services/renewal-reminder-service';
 import { UAEComplianceService } from '@/services/uae-compliance-service';
 import { ImplementationRoadmapService } from '@/services/implementation-roadmap-service';
+import { safeErrorMessage } from '@/lib/apiError';
 
 type RouteContext = { params: Promise<{ path?: string[] }> };
 type HRLeaveType = 'Annual Leave' | 'Sick Leave' | 'Maternity Leave' | 'Paternity Leave' | 'Hajj Leave' | 'Bereavement Leave' | 'Unpaid Leave' | 'Compensatory Leave';
@@ -610,7 +611,7 @@ async function dispatch(request: NextRequest, context: RouteContext) {
     return methodNotAllowed();
   } catch (error) {
     if (error instanceof Error && error.message === 'FORBIDDEN') return forbidden();
-    const message = error instanceof Error ? error.message : 'API v1 request failed';
+    const message = safeErrorMessage(error, 'API v1 request failed');
     console.error('API v1 request failed:', error);
     return ok({ error: message }, { status: 500 });
   }

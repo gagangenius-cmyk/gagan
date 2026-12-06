@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { UAEComplianceService } from '@/services/uae-compliance-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['pro.view', 'pro.wps.view']);
@@ -9,7 +10,7 @@ export async function GET(request: NextRequest) {
     const compliance = await UAEComplianceService.getComplianceChecks();
     return NextResponse.json(compliance);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to load UAE compliance checks';
+    const message = safeErrorMessage(error, 'Failed to load UAE compliance checks');
     console.error('Failed to load UAE compliance checks:', error);
     return NextResponse.json({ error: message }, { status: 500 });
   }

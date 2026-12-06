@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PROService } from '@/services/pro-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const docTypes = [
   'Trade License',
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to create company document';
+    const message = safeErrorMessage(error, 'Failed to create company document');
     console.error('Failed to create company document:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }
@@ -131,7 +132,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json(updated);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to update company document';
+    const message = safeErrorMessage(error, 'Failed to update company document');
     console.error('Failed to update company document:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

@@ -7,6 +7,7 @@ import { isFoeOrBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
 import { recordLeadAssignment } from '@/lib/leadRemarks';
 import { ensureEmployeeAttendanceTable, CHECKED_IN_TODAY_SQL } from '@/lib/employeeAttendanceTable';
 import { HRService } from '@/services/hr-service';
+import { safeErrorMessage } from '@/lib/apiError';
 
 interface LeadAttributes {
   branch: number | null;
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Lead auto-assignment lookup failed:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to resolve lead assignment' },
+      { success: false, error: safeErrorMessage(error, 'Failed to resolve lead assignment') },
       { status: 500 }
     );
   }
@@ -155,7 +156,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Lead auto-assignment update failed:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to auto assign lead' },
+      { success: false, error: safeErrorMessage(error, 'Failed to auto assign lead') },
       { status: 500 }
     );
   }

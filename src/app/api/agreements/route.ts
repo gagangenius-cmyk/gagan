@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { models } from '@/models';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const toPlain = (row: any) => row?.get ? row.get({ plain: true }) : row;
 
@@ -87,7 +88,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Error in agreements API:', error);
     return NextResponse.json(
-      { error: 'Internal server error', details: error.message },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }
@@ -118,7 +119,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error in agreements API:', error);
     return NextResponse.json(
-      { error: 'Internal server error', details: error.message },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }

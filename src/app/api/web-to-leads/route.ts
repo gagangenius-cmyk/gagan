@@ -6,6 +6,7 @@ import { logLeadRemark } from '@/lib/leadRemarks';
 import { resolveLeadReferenceId } from '@/lib/leadReferenceResolver';
 import { resolveBranchReference } from '@/lib/branchResolver';
 import { checkRateLimit, recordFailedAttempt, getClientIp } from '@/lib/rateLimiter';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // Public, unauthenticated intake endpoint (called cross-origin from the
 // marketing site, and possibly other legacy Salesforce/Contact Form 7
@@ -87,14 +88,14 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const rateLimitKey = `web-to-leads:${getClientIp(request)}`;
-    const rateLimit = checkRateLimit(rateLimitKey, INTAKE_RATE_LIMIT);
+    const rateLimit = await checkRateLimit(rateLimitKey, INTAKE_RATE_LIMIT);
     if (!rateLimit.allowed) {
       return json({ success: false, error: 'Too many submissions. Please try again later.' }, {
         status: 429,
         headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) },
       });
     }
-    recordFailedAttempt(rateLimitKey, INTAKE_RATE_LIMIT);
+    await recordFailedAttempt(rateLimitKey, INTAKE_RATE_LIMIT);
 
     const data = await request.json() as Record<string, unknown>;
 
@@ -142,7 +143,7 @@ export async function POST(request: NextRequest) {
       return json(
         {
           success: false,
-          error: error instanceof Error ? error.message : 'Invalid lead reference value',
+          error: safeErrorMessage(error, 'Invalid lead reference value'),
           referenceTables: {
             country_interest: 'crm_country_proces',
             market_source: 'crm_source',
@@ -315,7 +316,7 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    const message = safeErrorMessage(error, 'Unknown error');
     console.error('Error creating website lead:', error);
     return json(
       {

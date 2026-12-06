@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { captureError } from '@/lib/errorTracking';
 import { AutomationRulesService } from '@/services/automation-rules-service';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = requireAuth(request, ['automation.manage']);
@@ -16,7 +17,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   } catch (error) {
     console.error('Error updating automation rule:', error);
     captureError(error, { route: 'PATCH /api/admin/automation-rules/[id]' });
-    const message = error instanceof Error ? error.message : 'Failed to update automation rule';
+    const message = safeErrorMessage(error, 'Failed to update automation rule');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

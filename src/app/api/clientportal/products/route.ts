@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireClientAuth, isClientAuthError } from '@/lib/clientApiAuth';
 import { ClientPortalProductService } from '@/services/client-portal-product-service';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(request: NextRequest) {
   const client = requireClientAuth(request);
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
     const products = await ClientPortalProductService.listProducts(client.leadId);
     return NextResponse.json({ products });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to load products';
+    const message = safeErrorMessage(error, 'Failed to load products');
     return NextResponse.json({ error: message }, { status: 403 });
   }
 }

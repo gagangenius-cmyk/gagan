@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { captureError } from '@/lib/errorTracking';
 import { AutomationRulesService, TRIGGER_DEFINITIONS, ACTION_DEFINITIONS } from '@/services/automation-rules-service';
+import { safeErrorMessage } from '@/lib/apiError';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['automation.manage']);
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error creating automation rule:', error);
     captureError(error, { route: 'POST /api/admin/automation-rules' });
-    const message = error instanceof Error ? error.message : 'Failed to create automation rule';
+    const message = safeErrorMessage(error, 'Failed to create automation rule');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

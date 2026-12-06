@@ -3,6 +3,7 @@ import { PROService } from '@/services/pro-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { logDataAccess } from '@/lib/dataAccessAudit';
 import { captureError } from '@/lib/errorTracking';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // Owner records (passport/Emirates ID/POA/bank signatories) are the most
 // restricted PRO data — gated the same way the authenticated /api/v1 twin of
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to create owner document';
+    const message = safeErrorMessage(error, 'Failed to create owner document');
     console.error('Failed to create owner document:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }
@@ -135,7 +136,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json(updated);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to update owner document';
+    const message = safeErrorMessage(error, 'Failed to update owner document');
     console.error('Failed to update owner document:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

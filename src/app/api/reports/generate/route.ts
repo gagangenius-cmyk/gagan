@@ -3,6 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
+import { safeErrorMessage } from '@/lib/apiError';
 
 interface ReportRequest {
   config: {
@@ -342,7 +343,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error generating report:', error);
     return NextResponse.json(
-      { error: 'Failed to generate report', details: error.message },
+      { error: 'Failed to generate report' },
       { status: 500 }
     );
   }
@@ -447,7 +448,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Error in reports API:', error);
     return NextResponse.json(
-      { error: 'Internal server error', details: error.message },
+      { error: 'Internal server error' },
       { status: 500 }
     );
   }

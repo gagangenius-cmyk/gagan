@@ -11,6 +11,7 @@ import { CrmcFollowUpReminders } from '@/models/CrmcFollowUpReminders';
 import { ensureClientActualNameColumn } from '@/lib/ensureClientActualNameColumn';
 import { isFinanceAndComplianceApproved, APPROVAL_REQUIRED_ERROR, CLIENT_STATUS_VALUES } from '@/lib/opportunityApprovalGate';
 import { CACHE_TAGS, invalidateReportCaches } from '@/lib/reportCache';
+import { safeErrorMessage } from '@/lib/apiError';
 
 let dbInitialized = false;
 
@@ -422,7 +423,7 @@ export async function PUT(
           updateValues.push(await resolveLeadReferenceId(key, normalizedValue));
         } catch (error) {
           return NextResponse.json(
-            { error: error instanceof Error ? error.message : 'Invalid lead reference value' },
+            { error: safeErrorMessage(error, 'Invalid lead reference value') },
             { status: 422 }
           );
         }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PROService } from '@/services/pro-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const visaTypes = ['Employment', 'Mission', 'Investor', 'Partner', 'Other'] as const;
 const contractTypes = ['Limited', 'Unlimited'] as const;
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to create employee immigration record';
+    const message = safeErrorMessage(error, 'Failed to create employee immigration record');
     console.error('Failed to create employee immigration record:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }
@@ -117,7 +118,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json(updated);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to update employee immigration record';
+    const message = safeErrorMessage(error, 'Failed to update employee immigration record');
     console.error('Failed to update employee immigration record:', error);
     return NextResponse.json({ error: message }, { status: 400 });
   }

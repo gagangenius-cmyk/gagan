@@ -4,6 +4,7 @@ import { sequelize, connectDB } from '@/lib/sequelize';
 import { findProductAgreementTemplate } from '@/lib/productAgreementTemplates';
 import { verifyToken } from '@/lib/auth';
 import { isCeo } from '@/lib/roleChecks';
+import { safeErrorMessage } from '@/lib/apiError';
 
 let dbReady = false;
 const ensureDB = async () => {
@@ -231,7 +232,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Operations search failed:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to search operations clients' },
+      { success: false, error: safeErrorMessage(error, 'Failed to search operations clients') },
       { status: 500 }
     );
   }

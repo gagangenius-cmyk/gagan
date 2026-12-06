@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { isCeo } from '@/lib/roleChecks';
 import { getDiscountTierThresholds, updateDiscountTierThresholds } from '@/lib/discountTierConfig';
+import { safeErrorMessage } from '@/lib/apiError';
 
 function getAuthenticatedUser(request: NextRequest) {
   const authorization = request.headers.get('authorization');
@@ -41,7 +42,7 @@ export async function PUT(request: NextRequest) {
     const updated = await updateDiscountTierThresholds({ autoMaxPercent, bmCeoMaxPercent }, requester.id ?? null);
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to update discount tier thresholds';
+    const message = safeErrorMessage(error, 'Failed to update discount tier thresholds');
     return NextResponse.json({ success: false, error: message }, { status: 400 });
   }
 }

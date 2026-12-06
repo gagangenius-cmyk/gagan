@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireClientAuth, isClientAuthError } from '@/lib/clientApiAuth';
 import { ClientPortalProductService } from '@/services/client-portal-product-service';
+import { safeErrorMessage } from '@/lib/apiError';
 
 type RouteContext = { params: Promise<{ opportunityId: string }> };
 
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     const contact = await ClientPortalProductService.getContactCpo(client.leadId, Number(opportunityId));
     return NextResponse.json(contact);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to load contact information';
+    const message = safeErrorMessage(error, 'Failed to load contact information');
     return NextResponse.json({ error: message }, { status: 403 });
   }
 }

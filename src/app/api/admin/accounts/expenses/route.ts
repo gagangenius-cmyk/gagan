@@ -4,6 +4,7 @@ import { sequelize, connectDB } from '@/lib/sequelize';
 import { CrmExpense, CrmBranch } from '@/models';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isCeo, isFinanceOrAccounts } from '@/lib/roleChecks';
+import { safeErrorMessage } from '@/lib/apiError';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -79,7 +80,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Error fetching expenses:', error);
-    return NextResponse.json({ error: 'Failed to fetch expenses', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to fetch expenses' }, { status: 500 });
   }
 }
 
@@ -136,7 +137,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(expense.get({ plain: true }), { status: 201 });
   } catch (error: any) {
     console.error('Error creating expense:', error);
-    return NextResponse.json({ error: 'Failed to create expense', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to create expense' }, { status: 500 });
   }
 }
 

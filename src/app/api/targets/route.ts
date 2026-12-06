@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isCeoOrDirectorOfSales } from '@/lib/roleChecks';
 import { listTargets, upsertTarget, getSubordinateIds, TargetType } from '@/lib/targetAssignment';
+import { safeErrorMessage } from '@/lib/apiError';
 
 // Scopes a caller's visibility to their own target rows plus their full
 // reporting subtree (via crm_employee.manager_id). Only CEO/Director of
@@ -70,7 +71,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error saving target:', error);
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Failed to save target' },
+      { success: false, error: safeErrorMessage(error, 'Failed to save target') },
       { status: 400 }
     );
   }

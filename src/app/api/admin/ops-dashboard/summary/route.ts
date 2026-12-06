@@ -4,6 +4,7 @@ import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isCeo } from '@/lib/roleChecks';
 import { resolveVisaTypeBucket, VISA_TYPE_BUCKETS, type VisaTypeBucket } from '@/lib/opsVisaType';
+import { safeErrorMessage } from '@/lib/apiError';
 
 const CLIENT_STATUSES = ['Active', 'Expired', 'Dormant but Active', 'Renewals', 'Refunds', 'Close'] as const;
 type ClientStatus = typeof CLIENT_STATUSES[number];
@@ -381,6 +382,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Ops dashboard summary failed:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Failed to load operations dashboard' }, { status: 500 });
+    return NextResponse.json({ success: false, error: safeErrorMessage(error, 'Failed to load operations dashboard') }, { status: 500 });
   }
 }

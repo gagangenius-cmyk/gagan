@@ -145,6 +145,14 @@ export async function PUT(
       return NextResponse.json({ error: 'You do not have permission to update this appointment' }, { status: 403 })
     }
 
+    // Who verified, and when, is recorded from the session - never from the body.
+    if (isVerificationDecision) {
+      data.verified_by = currentUser.id
+      data.verified_at = new Date()
+    } else {
+      delete data.verified_by
+      delete data.verified_at
+    }
     await appointment.update(normalizeAppointmentPayload(data))
 
     // Reload with associations

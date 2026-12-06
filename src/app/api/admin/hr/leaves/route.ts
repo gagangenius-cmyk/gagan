@@ -151,7 +151,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = requireAuth(request, ['hr.create', 'hr.self']);
+  const auth = requireAuth(request, ['hr.create']);
   if (isAuthError(auth)) return auth;
   try {
     await ensureLeaveTables();

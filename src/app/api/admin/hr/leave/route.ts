@@ -20,12 +20,19 @@ const readString = (body: Record<string, unknown>, key: string) => (
   body[key] === undefined || body[key] === null ? '' : String(body[key]).trim()
 );
 
+// hr.self callers (every employee) may only see and file their own leave;
+// listing or filing for someone else needs a real HR permission.
+const hasPermission = (auth: { permissions?: string[] }, permission: string) =>
+  Boolean(auth.permissions?.includes('all') || auth.permissions?.includes(permission));
+
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['hr.view', 'hr.self']);
   if (isAuthError(auth)) return auth;
   try {
     const { searchParams } = new URL(request.url);
-    const employeeId = searchParams.get('employee_id') || undefined;
+    const employeeId = hasPermission(auth, 'hr.view')
+      ? searchParams.get('employee_id') || undefined
+      : String(auth.id);
     const year = Number.parseInt(searchParams.get('year') || String(new Date().getFullYear()), 10);
     const requests = await HRService.listLeaveManagementRequests({
       employeeId,
@@ -52,7 +59,9 @@ export async function POST(request: NextRequest) {
   if (isAuthError(auth)) return auth;
   try {
     const body = await request.json() as Record<string, unknown>;
-    const employeeId = readString(body, 'employee_id');
+    const employeeId = hasPermission(auth, 'hr.create')
+      ? readString(body, 'employee_id')
+      : String(auth.id);
     const startDate = readString(body, 'start_date');
     const endDate = readString(body, 'end_date');
 

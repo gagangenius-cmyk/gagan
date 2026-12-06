@@ -25,6 +25,14 @@ export async function GET(request: NextRequest) {
 
     const conditions: string[] = [];
     const replacements: Record<string, unknown> = { limit, offset };
+    // hr.self alone (every employee) may read only their own record: this list
+    // includes passport/EID numbers, dates of birth, addresses and mobiles.
+    const canListStaff = Boolean(auth.permissions?.includes('all')
+      || auth.permissions?.includes('employees.manage') || auth.permissions?.includes('hr.view'));
+    if (!canListStaff) {
+      conditions.push('e.id = :selfId');
+      replacements.selfId = Number(auth.id);
+    }
 
     if (search) {
       conditions.push('(e.name LIKE :search OR e.email LIKE :search OR e.username LIKE :search OR e.mobile LIKE :search)');

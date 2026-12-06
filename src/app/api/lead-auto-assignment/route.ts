@@ -34,7 +34,10 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const leadId = Number.parseInt(searchParams.get('leadId') || '', 10) || null;
     const leadAttrs = await loadLeadAttributes(leadId);
-    const branchId = Number.parseInt(searchParams.get('branchId') || '', 10) || leadAttrs?.branch || 1;
+    const branchId = Number.parseInt(searchParams.get('branchId') || '', 10) || leadAttrs?.branch || auth.branch || null;
+    if (!branchId) {
+      return NextResponse.json({ success: false, error: 'branchId or leadId is required' }, { status: 400 });
+    }
     // This is a preview for the admin UI. Do not consume a turn until a lead is actually assigned.
     const assignment = await previewLeadAssignment({
       branchId,
@@ -72,7 +75,8 @@ export async function GET(request: NextRequest) {
     console.error('Lead auto-assignment lookup failed:', error);
     return NextResponse.json(
       { success: false, error: safeErrorMessage(error, 'Failed to resolve lead assignment') },
-      { status: 500 }
+      // "No active employees" is an expected business state, not a server fault.
+      { status: String(error?.message || '').includes('No active employees') ? 409 : 500 }
     );
   }
 }
@@ -157,7 +161,8 @@ export async function POST(request: NextRequest) {
     console.error('Lead auto-assignment update failed:', error);
     return NextResponse.json(
       { success: false, error: safeErrorMessage(error, 'Failed to auto assign lead') },
-      { status: 500 }
+      // "No active employees" is an expected business state, not a server fault.
+      { status: String(error?.message || '').includes('No active employees') ? 409 : 500 }
     );
   }
 }

@@ -1321,6 +1321,9 @@ export class HRService {
       )
     `);
     await this.addColumnIfMissing('crm_hr_payslips', 'currency_code', "VARCHAR(10) NOT NULL DEFAULT 'AED' AFTER net_salary");
+    // Tables created by an older build have created_at instead of these two.
+    await this.addColumnIfMissing('crm_hr_payslips', 'generated_by', 'CHAR(36) NULL');
+    await this.addColumnIfMissing('crm_hr_payslips', 'generated_at', 'DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP');
   }); }
 
   static async ensureCompensationTable() { return runOnce('HRService.ensureCompensationTable', async () => {

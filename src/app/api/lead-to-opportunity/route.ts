@@ -1222,6 +1222,7 @@ async function findLeadTablePresence(leadId: number, transaction?: Transaction):
 }
 
 async function findInsertedId(table: string, field: string, value: string, transaction: Transaction): Promise<number> {
+  // sql-safe: table/field are literal arguments from this file's callers only
   const [rows] = await sequelize.query(
     `SELECT id FROM ${table} WHERE ${field} = ? ORDER BY id DESC LIMIT 1`,
     { replacements: [value], transaction }

@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import noUnsafeSqlInterpolation from "./eslint-rules/no-unsafe-sql-interpolation.mjs";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -18,6 +19,11 @@ const eslintConfig = defineConfig([
       "react-hooks/set-state-in-effect": "warn",
       "react-hooks/static-components": "warn",
     },
+  },
+  {
+    files: ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.{js,ts}"],
+    plugins: { local: { rules: { "no-unsafe-sql-interpolation": noUnsafeSqlInterpolation } } },
+    rules: { "local/no-unsafe-sql-interpolation": "error" },
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([

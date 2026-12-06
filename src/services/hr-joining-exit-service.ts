@@ -42,6 +42,7 @@ export class HRJoiningExitService {
       { replacements: { table, column }, type: QueryTypes.SELECT }
     );
     if (Number(existing?.cnt || 0) > 0) return;
+    // sql-safe: table/column/definition are hard-coded constants from ensureTables
     await sequelize.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
   }
 

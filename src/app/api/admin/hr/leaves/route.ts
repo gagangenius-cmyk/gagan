@@ -16,6 +16,7 @@ const addColIfMissing = async (table: string, col: string, def: string) => {
     { replacements: { t: table, c: col }, type: QueryTypes.SELECT }
   );
   if (Number(r?.cnt || 0) === 0) {
+    // sql-safe: table/column/definition are hard-coded constants from ensureLeaveTables
     await sequelize.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${col}\` ${def}`);
   }
 };

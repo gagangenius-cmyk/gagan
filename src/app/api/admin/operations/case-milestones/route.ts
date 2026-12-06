@@ -59,6 +59,7 @@ export async function GET(request: NextRequest) {
 
     const [eligibilityAssessments, references, rfeRequests, interviews, decisions, closures] = await Promise.all(
       (Object.keys(TYPE_TABLE) as MilestoneType[]).map((type) =>
+        // sql-safe: table comes from the TYPE_TABLE whitelist (type validated by isMilestoneType); columns from TYPE_FIELDS
         sequelize.query(
           `SELECT * FROM ${TYPE_TABLE[type]} WHERE leadId = :leadId ORDER BY id DESC`,
           { replacements: { leadId }, type: QueryTypes.SELECT }
@@ -100,11 +101,13 @@ export async function POST(request: NextRequest) {
     }
 
     const placeholders = columns.map((column) => `:${column}`).join(', ');
+    // sql-safe: table comes from the TYPE_TABLE whitelist (type validated by isMilestoneType); columns from TYPE_FIELDS
     const [insertId] = await sequelize.query(
       `INSERT INTO ${TYPE_TABLE[type]} (${columns.join(', ')}) VALUES (${placeholders})`,
       { replacements, type: QueryTypes.INSERT }
     );
 
+    // sql-safe: table comes from the TYPE_TABLE whitelist (type validated by isMilestoneType); columns from TYPE_FIELDS
     const [created] = await sequelize.query(
       `SELECT * FROM ${TYPE_TABLE[type]} WHERE id = :id`,
       { replacements: { id: insertId }, type: QueryTypes.SELECT }

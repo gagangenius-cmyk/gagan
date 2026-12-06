@@ -334,6 +334,7 @@ export async function POST(request: NextRequest) {
             nameOf(l.assignTo), newAssigneeName, cu.id, cu.roleName || cu.type || null
           );
         }
+        // sql-safe: values is only repeated '(?, ...)' placeholders; data goes through replacements
         await sequelize.query(
           `INSERT INTO crm_remarks (lead_id, action, remark, previous_value, new_value, actor_id, actor_role, created_at) VALUES ${values}`,
           { replacements: remarkReplacements }

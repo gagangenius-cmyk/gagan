@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
       ? `DATE(${column}) BETWEEN :dateFrom AND :dateTo`
       : `${column} >= DATE_SUB(NOW(), INTERVAL :months MONTH)`;
 
+    // sql-safe: dateCond() only receives literal column names; dates go through replacements
     const [
       summaryRows,
       revenueByMonthRows,

@@ -214,6 +214,7 @@ const pipeSafe = (value: string | number) => String(value ?? '').replace(/\|/g, 
 export class PROService {
   private static async addColumnIfMissing(table: string, column: string, definition: string) {
     try {
+      // sql-safe: table/column/definition are hard-coded constants from ensure* methods
       await sequelize.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
     } catch (error) {
       const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();

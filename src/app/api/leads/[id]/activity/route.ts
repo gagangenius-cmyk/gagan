@@ -121,6 +121,7 @@ export async function GET(
     let activityLog: any[] = [];
     let activityLogTotal = 0;
     if (wants('activityLog')) {
+      // sql-safe: remarksLimit/remarksOffset are clamped integers (Math.min/Math.max of Number())
       activityLog = await sequelize.query<any>(`
         SELECT
           ar.id,

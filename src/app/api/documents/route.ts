@@ -44,6 +44,7 @@ export async function GET(request: NextRequest) {
     // collations" once a third, different one joins the UNION. Every text
     // column below is explicitly normalized to one collation to sidestep that.
     const C = "COLLATE utf8mb4_unicode_ci";
+    // sql-safe: C is a constant COLLATE clause
     const rows = await sequelize.query<any>(`
       SELECT
         d.id, 'additional' AS source, d.leadId, CONVERT(d.document USING utf8mb4) ${C} AS file,

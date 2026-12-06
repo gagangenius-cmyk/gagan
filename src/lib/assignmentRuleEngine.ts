@@ -414,7 +414,7 @@ async function loadRuleCandidates(employeeIds: number[], requireCheckedIn: boole
        AND e.id IN (:employeeIds)
        ${attendanceClause}
      GROUP BY e.id, e.name, e.branch
-     ORDER BY FIELD(e.id, ${employeeIds.join(',')})`,
+     ORDER BY FIELD(e.id, :employeeIds)`,
     { replacements: { employeeIds }, type: QueryTypes.SELECT, transaction }
   );
 }

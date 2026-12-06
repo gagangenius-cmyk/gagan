@@ -50,8 +50,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
 
     const setClause = fields.map((field) => `${field} = :${field}`).join(', ');
+    // sql-safe: table comes from the TYPE_TABLE whitelist (type validated by isMilestoneType); fields from TYPE_FIELDS
     await sequelize.query(`UPDATE ${TYPE_TABLE[type]} SET ${setClause} WHERE id = :id`, { replacements });
 
+    // sql-safe: table comes from the TYPE_TABLE whitelist (type validated by isMilestoneType); fields from TYPE_FIELDS
     const [updated] = await sequelize.query(`SELECT * FROM ${TYPE_TABLE[type]} WHERE id = :id`, {
       replacements: { id },
       type: QueryTypes.SELECT,
@@ -74,12 +76,14 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const type = searchParams.get('type');
     if (!isMilestoneType(type)) return invalidRequest(`type query param must be one of: ${Object.keys(TYPE_TABLE).join(', ')}`);
 
+    // sql-safe: table comes from the TYPE_TABLE whitelist (type validated by isMilestoneType); fields from TYPE_FIELDS
     const [existing] = await sequelize.query(`SELECT id FROM ${TYPE_TABLE[type]} WHERE id = :id`, {
       replacements: { id },
       type: QueryTypes.SELECT,
     });
     if (!existing) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
 
+    // sql-safe: table comes from the TYPE_TABLE whitelist (type validated by isMilestoneType); fields from TYPE_FIELDS
     await sequelize.query(`DELETE FROM ${TYPE_TABLE[type]} WHERE id = :id`, { replacements: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {

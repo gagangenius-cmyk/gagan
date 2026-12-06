@@ -1182,6 +1182,7 @@ export class HRService {
       { replacements: { table, column }, type: QueryTypes.SELECT }
     );
     if (Number(existing?.cnt || 0) > 0) return;
+    // sql-safe: table/column/definition are hard-coded constants from the ensure* methods
     await sequelize.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
   }
 

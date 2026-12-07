@@ -39,5 +39,7 @@ jobs:
         run: npx tsc --noEmit -p .
       - name: Lint (includes the SQL-injection rule)
         run: npx eslint --quiet .
+      - name: Unit tests
+        run: npm test
       - name: Production build
         run: npm run build

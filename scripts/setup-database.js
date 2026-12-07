@@ -700,6 +700,7 @@ async function ensureColumn(connection, tableName, columnName, definition) {
   );
 
   if (Number(rows[0].count) === 0) {
+    // sql-safe: operator script; identifiers are constants in this file or the operator's own DATABASE_URL
     await connection.query(`ALTER TABLE \`${tableName}\` ADD COLUMN \`${columnName}\` ${definition}`);
   }
 }
@@ -713,6 +714,7 @@ async function ensureColumnType(connection, tableName, columnName, columnType, d
   );
 
   if (rows.length && rows[0].columnType !== columnType) {
+    // sql-safe: operator script; identifiers are constants in this file or the operator's own DATABASE_URL
     await connection.query(`ALTER TABLE \`${tableName}\` MODIFY COLUMN \`${columnName}\` ${definition}`);
   }
 }
@@ -726,6 +728,7 @@ async function ensureForeignKey(connection, tableName, constraintName, definitio
   );
 
   if (Number(rows[0].count) === 0) {
+    // sql-safe: operator script; identifiers are constants in this file or the operator's own DATABASE_URL
     await connection.query(`ALTER TABLE \`${tableName}\` ADD CONSTRAINT \`${constraintName}\` ${definition}`);
   }
 }
@@ -739,6 +742,7 @@ async function ensureIndex(connection, tableName, indexName, columns) {
   );
 
   if (Number(rows[0].count) === 0) {
+    // sql-safe: operator script; identifiers are constants in this file or the operator's own DATABASE_URL
     await connection.query(`CREATE INDEX \`${indexName}\` ON \`${tableName}\` (${columns})`);
   }
 }
@@ -777,6 +781,7 @@ async function run() {
   }
 
   const server = await mysql.createConnection(baseConfig);
+  // sql-safe: operator script; identifiers are constants in this file or the operator's own DATABASE_URL
   await server.query(`CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
   await server.end();
 

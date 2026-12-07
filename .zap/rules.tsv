@@ -1,0 +1,7 @@
+# ZAP baseline rule overrides: <rule id><TAB><IGNORE|WARN|FAIL><TAB><note>
+# Rule ids: https://www.zaproxy.org/docs/alerts/
+# FAIL marks the finding as a failure in the report issue; WARN as a warning.
+10038	FAIL	Content Security Policy header not set
+10035	FAIL	Strict-Transport-Security header not set
+10021	FAIL	X-Content-Type-Options header missing
+10020	FAIL	Anti-clickjacking header missing

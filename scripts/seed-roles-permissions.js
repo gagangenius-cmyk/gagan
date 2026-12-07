@@ -295,6 +295,7 @@ async function ensureForeignKey(connection, tableName, constraintName, definitio
   );
 
   if (Number(rows[0].count) === 0) {
+    // sql-safe: operator script; identifiers are constants in this file or the operator's own DATABASE_URL
     await connection.query(`ALTER TABLE \`${tableName}\` ADD CONSTRAINT \`${constraintName}\` ${definition}`);
   }
 }
@@ -308,6 +309,7 @@ async function ensureIndex(connection, tableName, indexName, columns) {
   );
 
   if (Number(rows[0].count) === 0) {
+    // sql-safe: operator script; identifiers are constants in this file or the operator's own DATABASE_URL
     await connection.query(`CREATE INDEX \`${indexName}\` ON \`${tableName}\` (${columns})`);
   }
 }

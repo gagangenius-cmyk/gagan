@@ -18,6 +18,7 @@ async function run() {
   };
 
   const server = await mysql.createConnection(baseConfig);
+  // sql-safe: operator script; identifiers are constants in this file or the operator's own DATABASE_URL
   await server.query(`CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
   await server.end();
 

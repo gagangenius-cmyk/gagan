@@ -1,0 +1,23 @@
+# Weekly dependency updates as pull requests (CI runs on each). Minor and
+# patch updates are grouped into one PR; major versions come one by one.
+# Security fixes are opened as soon as an advisory is published once
+# "Dependabot security updates" is on (Settings > Code security).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

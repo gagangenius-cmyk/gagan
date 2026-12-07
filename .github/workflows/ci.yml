@@ -1,0 +1,43 @@
+# Checks on every push and pull request. A red run blocks the merge once
+# "Require status checks" is on for master (Settings > Branches).
+name: CI
+
+on:
+  push:
+    branches: [master, 'feature/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      # Placeholders so the build can load its configuration; nothing connects to them.
+      DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/ci
+      JWT_SECRET: ci-build-placeholder-not-a-real-secret-0000000000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install (exactly the lockfile)
+        run: npm ci
+      - name: Known vulnerabilities in dependencies (high and critical fail)
+        run: npm audit --audit-level=high
+      - name: Typecheck
+        run: npx tsc --noEmit -p .
+      - name: Lint (includes the SQL-injection rule)
+        run: npx eslint --quiet .
+      - name: Production build
+        run: npm run build

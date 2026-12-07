@@ -43,3 +43,46 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+
+  # The app built for multi-tenant mode, run against MySQL 8.4 (strict SQL
+  # mode, as in production) and Redis, with two test workspaces and a
+  # platform admin created from scratch (tests/integration).
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-only-root-password"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd="redis-cli ping" --health-interval=5s --health-timeout=3s --health-retries=20
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      TEST_MYSQL_URL: mysql://root:ci-only-root-password@127.0.0.1:3306
+      TEST_REDIS_URL: redis://127.0.0.1:6379/0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Integration tests (production build)
+        run: npm run test:integration -- --build
+      - name: Server log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-server-log
+          path: .next-test/server.log
+          retention-days: 7

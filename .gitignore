@@ -65,3 +65,6 @@ next-env.d.ts
 
 # Deployment secrets (backup passphrase)
 deploy/secrets/
+
+# Integration test server build and logs (tests/integration)
+/.next-test/

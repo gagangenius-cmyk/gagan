@@ -17,6 +17,11 @@
 //   tenant:status  --slug acme --status suspended
 //   tenant:plan    --slug acme --plan enterprise|pro|starter|none
 //                  (normally set by confirming a payment in the platform console)
+//   tenant:cancel  --slug acme --reason "customer left"   (closed now, deleted after
+//                  OFFBOARDING_RETENTION_DAYS, default 30; same as the console button)
+//   tenant:restore --slug acme   (before deletion; comes back suspended)
+//   tenant:purge-due             (deletes cancelled workspaces past their date - the
+//                  nightly job does this; export first: deploy/backup/export-tenant.sh)
 //   platform:admin-create --username ops --name "Ops Team" [--email ops@example.com]
 //                  (password: PLATFORM_ADMIN_PASSWORD env var, never a flag; the
 //                   authenticator is set up at the first sign-in on /platform)
@@ -27,6 +32,7 @@ import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
 import { controlPool, getTenantBySlug, listTenants, recordControlAudit, type TenantStatus } from '../src/lib/tenancy/control.ts';
 import { adoptExistingTenant, migrateControlPlane, migrateTenant, provisionTenant } from '../src/lib/tenancy/provision.ts';
+import { cancelTenant, purgeDueTenants, restoreTenant } from '../src/lib/tenancy/offboarding.ts';
 
 dotenv.config({ quiet: true });
 
@@ -118,6 +124,25 @@ async function main() {
       await controlPool().query('UPDATE tenants SET plan = ? WHERE id = ?', [plan, tenant.id]);
       await recordControlAudit(tenant.id, actor, 'tenant.plan', { from: tenant.plan, to: plan });
       log(`${tenant.slug}: plan ${tenant.plan ?? 'none'} -> ${plan ?? 'none'} (app caches refresh within a minute)`);
+      break;
+    }
+    case 'tenant:cancel': {
+      const tenant = await getTenantBySlug(required('slug'));
+      if (!tenant) throw new Error('Unknown tenant');
+      const { purgeAfter } = await cancelTenant(tenant, actor, required('reason'));
+      log(`${tenant.slug}: cancelled; its database and files are deleted after ${purgeAfter} UTC unless restored`);
+      break;
+    }
+    case 'tenant:restore': {
+      const tenant = await getTenantBySlug(required('slug'));
+      if (!tenant) throw new Error('Unknown tenant');
+      await restoreTenant(tenant.id, actor, flag('reason') ?? null);
+      log(`${tenant.slug}: restored as suspended - reactivate it in the console once billing is settled`);
+      break;
+    }
+    case 'tenant:purge-due': {
+      const deleted = await purgeDueTenants(actor, log);
+      log(`${deleted} workspace(s) deleted`);
       break;
     }
     case 'platform:admin-create': {

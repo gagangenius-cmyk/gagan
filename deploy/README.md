@@ -122,3 +122,29 @@ and log in to it - and record the time it took (your real recovery time).
   each successful run; have the monitor alert when the ping is missing.
 - **Security log:** each workspace's admins see sign-ins, failures, permission changes
   and exports under Configuration > Security Log.
+
+## 7. Personal data and offboarding
+
+- **A person asks for their data, or for erasure (GDPR, UAE PDPL):** in the workspace,
+  Configuration > Privacy Requests. Search by email or phone, then **Export their data**
+  (a JSON file of every record about them) or **Erase** (CEO only). Erasure removes
+  everything that identifies the person - names, contacts, ID and passport numbers,
+  notes, uploaded documents, the client-portal login - but keeps payment and contract
+  rows (de-identified) for the legal retention period. Each request is kept in the
+  register on that page and in the security log. Nightly backups still hold the old
+  data until they rotate out (`BACKUP_RETENTION_DAYS`); say so in the privacy policy.
+- **A customer leaves (multi-tenant):**
+  1. If they want their data: `docker compose -f docker-compose.prod.yml exec backup
+     /export-tenant.sh <database> <workspace id>` (both from `npm run tenancy -- tenant:list`).
+     It writes an **unencrypted** `tar.gz` (SQL dump plus files) to `/backups/exports/`.
+     Send it over a secure channel, then delete it.
+  2. Platform console > Manage > **Cancel workspace** (or `tenant:cancel --slug ... --reason ...`).
+     Nobody can use it from then on. It can be restored for `OFFBOARDING_RETENTION_DAYS`
+     (30) days. Restored workspaces come back suspended.
+  3. After that the worker's nightly job (03:00 UTC) drops the database, deletes the
+     files and hosts, and anonymises the workspace row. Payments and the control audit
+     log are kept. `tenant:purge-due` runs the same step by hand.
+- **Data residency:** each server keeps its customers' data in one region (database,
+  files, backups). For customers who need EU, UAE or India residency, run a separate
+  stack in that region with its own control plane and off-site bucket in the same
+  region, and record it in `tenants.region`.

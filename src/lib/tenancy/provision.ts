@@ -42,7 +42,7 @@ export type Logger = (message: string) => void;
 const silent: Logger = () => {};
 
 /** Server-level connection (no default database) able to create databases. */
-async function adminConnection(): Promise<mysql.Connection> {
+export async function adminConnection(): Promise<mysql.Connection> {
   const raw = process.env.TENANT_ADMIN_DATABASE_URL || process.env.DATABASE_URL;
   if (!raw) throw new Error('TENANT_ADMIN_DATABASE_URL (or DATABASE_URL) must be set');
   const url = new URL(raw);
@@ -53,7 +53,7 @@ async function adminConnection(): Promise<mysql.Connection> {
 export const tenantDbName = (slug: string) =>
   `${process.env.TENANT_DB_PREFIX || 'tenant_'}${slug.replace(/-/g, '_')}`;
 
-const quoteIdent = (name: string) => {
+export const quoteIdent = (name: string) => {
   if (!DB_NAME_PATTERN.test(name)) throw new Error(`Refusing unsafe database name: ${name}`);
   return `\`${name}\``;
 };

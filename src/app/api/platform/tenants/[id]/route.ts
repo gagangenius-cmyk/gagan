@@ -3,11 +3,12 @@ import { platformActor, requirePlatformAdmin } from '@/lib/platform/auth';
 import { controlPool, getTenantById, invalidateTenantCache, recordControlAudit } from '@/lib/tenancy/control';
 import { parseUtc } from '@/lib/billing/gate';
 import { PLANS, isPlanCode } from '@/lib/billing/plans';
+import { cancelTenant, restoreTenant } from '@/lib/tenancy/offboarding';
 
 export const dynamic = 'force-dynamic';
 
 type Context = { params: Promise<{ id: string }> };
-type Body = { action?: string; plan?: unknown; extraSeats?: unknown; paidUntil?: unknown; interval?: unknown; reason?: unknown };
+type Body = { action?: string; plan?: unknown; extraSeats?: unknown; paidUntil?: unknown; interval?: unknown; reason?: unknown; confirmSlug?: unknown };
 
 const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
 
@@ -24,9 +25,30 @@ export async function POST(request: NextRequest, context: Context) {
   const pool = controlPool();
   let detail: Record<string, unknown>;
 
+  // Offboarding: closing a workspace (deleted after the retention period) and undoing that.
+  if (body.action === 'cancel') {
+    if (body.confirmSlug !== tenant.slug) return bad(`Type the workspace address (${tenant.slug}) to confirm`);
+    if (!reason) return bad('Give the reason');
+    try {
+      const { purgeAfter } = await cancelTenant(tenant, platformActor(admin), reason);
+      return NextResponse.json({ success: true, purgeAfter });
+    } catch (error) {
+      return bad(error instanceof Error ? error.message : 'Could not cancel');
+    }
+  }
+  if (body.action === 'restore') {
+    try {
+      await restoreTenant(id, platformActor(admin), reason);
+      return NextResponse.json({ success: true });
+    } catch (error) {
+      return bad(error instanceof Error ? error.message : 'Could not restore');
+    }
+  }
+
   switch (body.action) {
     case 'suspend':
       if (tenant.status === 'suspended') return bad('Already suspended');
+      if (tenant.status === 'cancelled') return bad('The workspace is cancelled');
       await pool.query("UPDATE tenants SET status = 'suspended' WHERE id = ?", [id]);
       detail = { from: tenant.status, reason };
       break;

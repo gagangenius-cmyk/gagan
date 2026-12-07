@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   const admin = await requirePlatformAdmin(request);
   if (admin instanceof NextResponse) return admin;
   const [rows] = await controlPool().query<mysql.RowDataPacket[]>(
-    `SELECT t.id, t.slug, t.name, t.status, t.plan, t.trial_ends_at, t.paid_until, t.billing_interval, t.extra_seats, t.created_at,
+    `SELECT t.id, t.slug, t.name, t.status, t.plan, t.trial_ends_at, t.paid_until, t.billing_interval, t.extra_seats, t.created_at, t.cancelled_at, t.purge_after, t.purged_at,
             (SELECT GROUP_CONCAT(h.host ORDER BY h.is_primary DESC SEPARATOR ',') FROM tenant_domains h WHERE h.tenant_id = t.id) AS hosts,
             u.seats, u.branches, u.leads, u.storage_bytes, u.usage_date
        FROM tenants t

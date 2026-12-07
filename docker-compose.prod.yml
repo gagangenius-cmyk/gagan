@@ -166,6 +166,7 @@ services:
     volumes:
       - ./deploy/backup/backup.sh:/backup.sh:ro
       - ./deploy/backup/restore.sh:/restore.sh:ro
+      - ./deploy/backup/export-tenant.sh:/export-tenant.sh:ro
       - mysql_backups:/backups
       # Read-only: closed binary logs, and the uploaded files.
       - mysql_data:/var/lib/mysql:ro

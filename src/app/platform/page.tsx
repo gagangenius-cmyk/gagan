@@ -321,6 +321,7 @@ type TenantRow = {
   id: number; slug: string; name: string; status: string; plan: string | null; trial_ends_at: string | null; paid_until: string | null;
   billing_interval: string | null; extra_seats: number; created_at: string; hosts: string | null; seats: number | null; branches: number | null;
   leads: number | null; storage_bytes: number | null; usage_date: string | null; lock: string | null;
+  cancelled_at: string | null; purge_after: string | null; purged_at: string | null;
 };
 
 function Workspaces() {
@@ -366,7 +367,10 @@ function Workspaces() {
                   <p className="font-mono text-xs text-slate-500">{row.hosts || row.slug}</p>
                 </td>
                 <td className="p-3">
-                  {row.status}
+                  {row.purged_at ? 'deleted' : row.status}
+                  {row.status === 'cancelled' && !row.purged_at && row.purge_after
+                    ? <span className="block text-xs text-red-700">deleted on {formatDate(row.purge_after)}</span> : null}
+                  {row.purged_at ? <span className="block text-xs text-slate-500">{formatDate(row.purged_at)}</span> : null}
                   {row.lock ? <span className="ml-1 rounded bg-red-100 px-1.5 text-xs text-red-800">read-only</span> : null}
                 </td>
                 <td className="p-3 capitalize">
@@ -378,7 +382,7 @@ function Workspaces() {
                   {row.usage_date ? <>{row.seats} users · {row.branches} branches · {row.leads} leads<br />{((row.storage_bytes ?? 0) / 1048576).toFixed(1)} MB</> : '—'}
                 </td>
                 <td className="p-3 text-right">
-                  {editing === row.id ? (
+                  {row.purged_at ? null : editing === row.id ? (
                     <TenantEditor row={row} onAct={(body) => act(row.id, body)} onClose={() => setEditing(null)} />
                   ) : (
                     <button type="button" className={secondary} onClick={() => setEditing(row.id)}>Manage</button>
@@ -399,6 +403,15 @@ function TenantEditor({ row, onAct, onClose }: { row: TenantRow; onAct: (body: R
   const [paidUntil, setPaidUntil] = useState(row.paid_until?.slice(0, 10) ?? '');
   return (
     <div className="ml-auto w-72 space-y-3 rounded-md bg-slate-50 p-3 text-left">
+      {row.status === 'cancelled' ? (
+        <div className="space-y-2">
+          <p className="text-xs text-slate-600">Cancelled. Its data is deleted on {row.purge_after ? formatDate(row.purge_after) : '—'} unless restored.</p>
+          <div className="flex gap-2">
+            <button type="button" className={secondary} onClick={() => void onAct({ action: 'restore' })}>Restore (as suspended)</button>
+            <button type="button" className={secondary} onClick={onClose}>Close</button>
+          </div>
+        </div>
+      ) : <>
       <div className="flex gap-2">
         {row.status === 'suspended' ? (
           <button type="button" className={secondary} onClick={() => void onAct({ action: 'reactivate' })}>Reactivate</button>
@@ -435,6 +448,22 @@ function TenantEditor({ row, onAct, onClose }: { row: TenantRow; onAct: (body: R
           <button type="button" className={primary} onClick={() => void onAct({ action: 'set_plan', plan, extraSeats: Number(extraSeats) || 0 })}>Set</button>
         </div>
       </div>
+      <div className="space-y-1 border-t border-slate-200 pt-2">
+        <p className="text-xs text-slate-500">Close the workspace: nobody can use it, and its database and files are deleted after the retention period (it can be restored until then). Export it for the customer first if they asked for their data.</p>
+        <button
+          type="button"
+          className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50"
+          onClick={() => {
+            const confirmSlug = window.prompt(`Cancel ${row.name}? Type its address (${row.slug}) to confirm.`);
+            if (confirmSlug === null) return;
+            const reason = window.prompt('Reason (kept in the audit log)');
+            if (reason) void onAct({ action: 'cancel', confirmSlug, reason });
+          }}
+        >
+          Cancel workspace
+        </button>
+      </div>
+      </>}
     </div>
   );
 }

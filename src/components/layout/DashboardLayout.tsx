@@ -340,6 +340,7 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
           ? [{ name: 'Billing', href: '/admin/billing', icon: CreditCard, permission: 'settings.manage' }]
           : []),
         { name: 'Security Log', href: '/admin/security-log', icon: Shield, permission: 'settings.manage' },
+        { name: 'Privacy Requests', href: '/admin/privacy', icon: Shield, permission: 'settings.manage' },
         { name: 'Settings', href: '/admin/settings', icon: Settings, permission: 'settings.manage' },
       ]
     },

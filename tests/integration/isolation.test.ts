@@ -65,10 +65,23 @@ describe('data', () => {
     expect(inAlpha.text).not.toContain(marker);
   });
   it('dashboard caches are per workspace', async () => {
+    // Each workspace's total must match its own database. Other suites add
+    // leads too, so make sure the two counts differ before comparing.
+    const count = (db: string) => sqlValue<number>(`SELECT COUNT(*) FROM \`${db}\`.crm_forum_leads`).then(Number);
+    if ((await count(ALPHA.db)) === (await count(BETA.db))) {
+      const extra = `Dashboard${uniqueTag().replace(/\d/g, (d) => String.fromCharCode(97 + Number(d)))}`;
+      const created = await beta.post('/api/leads', {
+        fname: extra, lname: 'Tenant', email: `${extra.toLowerCase()}@beta.test`, phone: `+97151${String(Date.now()).slice(-7)}`,
+        nationality: 'India', branch: 1, enquiry: 'Isolation test',
+      });
+      expect([200, 201]).toContain(created.status);
+    }
     const [a, b] = await Promise.all([alpha.get('/api/admin/dashboard'), beta.get('/api/admin/dashboard')]);
     expect(a.status).toBe(200);
     expect(b.status).toBe(200);
-    const total = (r: { text: string }) => r.text.match(/"totalLeads":(\d+)/)?.[1];
+    const total = (r: { text: string }) => Number(r.text.match(/"totalLeads":(\d+)/)?.[1]);
+    expect(total(a)).toBe(await count(ALPHA.db));
+    expect(total(b)).toBe(await count(BETA.db));
     expect(total(a)).not.toBe(total(b));
   });
   it('realtime channel prefixes differ', async () => {

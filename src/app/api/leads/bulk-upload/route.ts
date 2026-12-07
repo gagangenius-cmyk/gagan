@@ -26,7 +26,9 @@ const SAMPLE_ROWS = [
   },
 ];
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const auth = requireAuth(request, ['leads.bulk_upload']);
+  if (isAuthError(auth)) return auth;
   const ws = XLSX.utils.json_to_sheet(SAMPLE_ROWS);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Leads');

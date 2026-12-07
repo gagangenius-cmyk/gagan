@@ -57,7 +57,12 @@ function stop(server: ChildProcess | null) {
 }
 
 async function main(): Promise<number> {
-  if (shouldPrepare) await prepare();
+  if (shouldPrepare) {
+    await prepare();
+    // Next's data cache outlives the server and is keyed by tenant id; the
+    // fresh databases reuse ids 1 and 2, so old entries would be served.
+    fs.rmSync(path.join(ROOT, DIST_DIR, 'cache', 'fetch-cache'), { recursive: true, force: true });
+  }
   if (build) {
     console.log(`building the multi-tenant app into ${DIST_DIR} ...`);
     const result = spawnSync(process.execPath, [path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next'), 'build'], {
@@ -80,7 +85,7 @@ async function main(): Promise<number> {
   try {
     await waitForServer(server, mode === 'dev' ? 240 : 90);
     const vitest = spawnSync(process.execPath, [path.join(ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'run', '--project', 'integration', ...vitestArgs], {
-      cwd: ROOT, env: process.env, stdio: 'inherit',
+      cwd: ROOT, env: { ...process.env, TEST_SERVER_MODE: mode }, stdio: 'inherit',
     });
     return vitest.status ?? 1;
   } finally {

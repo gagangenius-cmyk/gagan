@@ -58,10 +58,13 @@ describe('company profile', () => {
   });
 });
 
+const INTAKE_IP = `203.0.113.${(Date.now() % 250) + 1}`;
+
 describe('intake and Meta settings', () => {
   const lead = (n: string) => ({ lastName: `Intake Person ${n}`, email: `intake-${n}-${uniqueTag()}@example.com`, phone: `+97155${String(Date.now()).slice(-7)}` });
   const intake = (client: Client, n: string, key?: string) =>
-    new Client(client.host).post('/api/web-to-leads', lead(n), { headers: key ? { 'x-api-key': key } : {} });
+    // Own client IP (TEST-NET-3) so the intake rate limit starts fresh each run.
+    new Client(client.host).post('/api/web-to-leads', lead(n), { headers: { 'X-Real-IP': INTAKE_IP, ...(key ? { 'x-api-key': key } : {}) } });
 
   it('intake is closed until a key is configured', async () => {
     expect((await intake(alpha, 'a')).status).toBe(503);

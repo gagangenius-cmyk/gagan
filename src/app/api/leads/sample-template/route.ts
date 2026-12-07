@@ -1,7 +1,10 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
+import { requireAuth, isAuthError } from '@/lib/apiAuth';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const auth = requireAuth(request, ['leads.create', 'leads.bulk_upload']);
+  if (isAuthError(auth)) return auth;
   const ws = XLSX.utils.json_to_sheet([
     { Name: 'John Doe', Phone: '971500000000', Email: 'john.doe@example.com', Source: 'Referral', Country: 'Canada' },
   ]);

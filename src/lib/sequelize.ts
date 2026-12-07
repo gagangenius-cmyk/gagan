@@ -52,6 +52,8 @@ const sequelize = new Sequelize(connectionUrl(), {
 type TenantConnection = {
   __dmDatabase?: string;
   query: (sql: string, callback: (error: Error | null) => void) => void;
+  /** mysql2's per-connection prepared-statement cache (keyed by SQL text). */
+  _statements?: { clear?: () => void };
 };
 
 if (multiTenant) {
@@ -68,6 +70,17 @@ if (multiTenant) {
     const connection = (query as unknown as { connection: TenantConnection }).connection;
     if (connection.__dmDatabase === tenant.dbName) return;
     connection.__dmDatabase = undefined;
+    // Statements with bind parameters (every Model.create/update) run as
+    // prepared statements, which mysql2 caches per connection by SQL text -
+    // and a prepared statement stays bound to the database that was current
+    // when it was prepared. Reusing one after the USE below would write into
+    // the previous tenant's tables, so the cache is emptied (closing each
+    // statement on the server) on every switch. Fail closed if mysql2 ever
+    // changes this internal.
+    if (typeof connection._statements?.clear !== 'function') {
+      throw new Error('Tenancy: cannot reset the prepared statements of a connection (mysql2 internals changed)');
+    }
+    connection._statements.clear();
     await new Promise<void>((resolve, reject) => {
       // sql-safe: dbName matches DB_NAME_PATTERN (checked when loaded from the control plane)
       connection.query(`USE \`${tenant.dbName}\``, (error) => (error ? reject(error) : resolve()));

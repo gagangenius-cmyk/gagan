@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyIdentity } from '@/components/company/useCompanyIdentity';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useState, useEffect, useCallback } from 'react';
 import { useSortableData } from '@/components/ui/sortable-th';
@@ -55,6 +56,10 @@ function pctPaid(paid: number, total: number) {
 }
 
 export default function RecoveryReportPage() {
+  const companyIdentity = useCompanyIdentity();
+  const companyTitle = companyIdentity
+    ? (companyIdentity.legacyTemplates ? 'DM Immigration Consultants' : companyIdentity.company.displayName || companyIdentity.company.legalName)
+    : '';
   const [rows, setRows] = useState<RecoveryRow[]>([]);
   const { sorted: sortedRows, sortKey: recoverySortKey, sortDirection: recoverySortDirection, toggleSort: toggleRecoverySort } = useSortableData(
     rows,
@@ -235,7 +240,7 @@ export default function RecoveryReportPage() {
       <div className="bg-white rounded-xl border overflow-hidden">
         {/* Print header */}
         <div className="hidden print:block p-6 border-b">
-          <h2 className="text-xl font-bold">DM Immigration Consultants — Recovery Report</h2>
+          <h2 className="text-xl font-bold">{companyTitle ? `${companyTitle} — ` : ''}Recovery Report</h2>
           <p className="text-sm text-gray-500 mt-1">Outstanding balances as of {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
         </div>
 

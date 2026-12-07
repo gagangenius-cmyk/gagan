@@ -1,3 +1,5 @@
+import { isMultiTenantBuild, lookupLoadedBranchProfile } from './companyIdentity';
+
 // Authoritative per-branch legal content for the "Agreement for Advisory
 // Services" contract, taken verbatim from the 5 signed branch PDFs. This
 // replaces the old approach of guessing company name/VAT/licence from
@@ -9,6 +11,14 @@
 // appear on the contract, so those live here instead.
 
 export type AgreementTemplateVariant = 'gulf' | 'india';
+
+/**
+ * Which renderer produces the agreement. The five named ones are DM
+ * Consultants' own signed branch contracts and are only used by a workspace
+ * with legacy DM templates; every other company gets 'generic' (the standard
+ * bilingual advisory agreement filled with its own legal details).
+ */
+export type AgreementTemplateKey = 'dubai' | 'abu-dhabi' | 'kuwait' | 'qatar' | 'india' | 'generic';
 
 export interface BranchAgreementProfile {
   legalNameEn: string;
@@ -34,6 +44,8 @@ export interface BranchAgreementProfile {
   contactLineEn?: string;
   contactLineAr?: string;
   templateVariant: AgreementTemplateVariant;
+  /** Unset on the hardcoded DM profiles (derived from the branch key). */
+  templateKey?: AgreementTemplateKey;
 }
 
 const DUBAI_PROFILE: BranchAgreementProfile = {
@@ -148,11 +160,61 @@ const PROFILES_BY_ABBRV: Record<string, BranchAgreementProfile> = {
   hyd: HYDERABAD_PROFILE,
 };
 
-// Unrecognized/future branches fall back to the Dubai profile — the same
-// safe default the old regex-based logic used when it couldn't identify a
-// branch, so nothing breaks for a 6th branch added before this list is
-// updated with its real legal details.
-export function getBranchAgreementProfile(abbrv: string | null | undefined): BranchAgreementProfile {
+const LEGACY_TEMPLATE_KEYS: Record<string, AgreementTemplateKey> = {
+  'dxb szr': 'dubai',
+  auh: 'abu-dhabi',
+  kwd: 'kuwait',
+  'doh old airport rd': 'qatar',
+  hyd: 'india',
+};
+
+/**
+ * DM Consultants' own legal profile for a branch (their workspace only).
+ * Unrecognized/future branches fall back to the Dubai profile — the same
+ * safe default the old regex-based logic used when it couldn't identify a
+ * branch, so nothing breaks for a 6th branch added before this list is
+ * updated with its real legal details.
+ */
+export function getLegacyBranchAgreementProfile(abbrv: string | null | undefined): BranchAgreementProfile {
   const key = String(abbrv || '').trim().toLowerCase();
-  return PROFILES_BY_ABBRV[key] || DUBAI_PROFILE;
+  const profile = PROFILES_BY_ABBRV[key] || DUBAI_PROFILE;
+  return { ...profile, templateKey: LEGACY_TEMPLATE_KEYS[key] || 'generic' };
+}
+
+/**
+ * Placeholder used when no company details are known (never another
+ * company's): blanks the agreement/receipt fields instead of naming anyone.
+ */
+export const BLANK_AGREEMENT_PROFILE: BranchAgreementProfile = {
+  legalNameEn: '',
+  legalNameAr: '',
+  addressEn: '',
+  addressAr: '',
+  regulatoryLineEn: '',
+  regulatoryLineAr: '',
+  idLabelEn: 'ID No.',
+  idLabelAr: 'رقم الهوية',
+  currencyCode: '',
+  taxLineEn: 'Taxes shall be charged where legally applicable.',
+  taxLineAr: 'تضاف الضرائب حيثما تكون واجبة التطبيق قانونًا.',
+  governingLawEn: '',
+  governingLawAr: '',
+  templateVariant: 'gulf',
+  templateKey: 'generic',
+};
+
+/**
+ * The legal profile of a branch, by its crm_branch.abbrv.
+ *
+ * In the browser this comes from the workspace's own settings, loaded once
+ * per page (src/lib/companyIdentity.ts). Server code must not rely on that -
+ * it serves many companies - and passes the profile it resolved for the
+ * request (resolveBranchAgreementProfile() in src/lib/companyProfile.ts).
+ * Before anything is loaded: DM's profiles in a single-company deployment,
+ * blanks in a multi-company one.
+ */
+export function getBranchAgreementProfile(abbrv: string | null | undefined): BranchAgreementProfile {
+  const loaded = lookupLoadedBranchProfile(abbrv);
+  if (loaded) return loaded;
+  return isMultiTenantBuild() ? BLANK_AGREEMENT_PROFILE : getLegacyBranchAgreementProfile(abbrv);
 }

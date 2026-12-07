@@ -6,16 +6,34 @@
 // is an assessment report, not a signed agreement, so the branding block and
 // print CSS are duplicated locally rather than imported from that file.
 
+import { getLoadedCompanyIdentity, usesLegacyDmIdentity } from './companyIdentity';
+
 const esc = (value: unknown) => String(value ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-const COMPANY = {
+const DM_HYDERABAD = {
   nameEn: 'Didactic Migration Consultants Pvt Ltd - Hyderabad Branch',
   tradingAs: 'Trading as "DM Consultants" / "DMC Immigration"',
   addressEn: '2nd Floor, UMA Plaza, Nagarjuna Circle Road, Beside Mahindra Showroom, Mothi Nagar, Nagarjuna Hills, Punjagutta, Hyderabad, Telangana 500082, India',
   phone: '+91 40 4006 1682',
   email: 'hyderabad@dm-consultant.in',
 };
+
+// The header of the printed report: DM's Hyderabad branch for their own
+// workspace, the company's own details for every other one.
+function reportCompany() {
+  if (usesLegacyDmIdentity()) return { ...DM_HYDERABAD, shortName: 'DM Consultants - Hyderabad Branch' };
+  const company = getLoadedCompanyIdentity()?.company;
+  const name = company?.legalName || company?.displayName || '';
+  return {
+    nameEn: name,
+    tradingAs: company?.tradingAs ? `Trading as "${company.tradingAs}"` : '',
+    addressEn: company?.address || '',
+    phone: company?.supportPhone || '',
+    email: company?.supportEmail || '',
+    shortName: company?.displayName || name,
+  };
+}
 
 export interface EvaluationReportValues {
   reportDate: string;
@@ -43,6 +61,7 @@ const box = (title: string, body: string, className = '') => `<section class="re
 </section>`;
 
 export function renderEvaluationReportHtml(v: EvaluationReportValues): string {
+  const COMPANY = reportCompany();
   const reportDate = textOrBlank(v.reportDate);
   const clientName = textOrBlank(v.clientName);
   const clientAddress = textOrBlank(v.clientAddress);

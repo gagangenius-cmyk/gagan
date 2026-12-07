@@ -12,7 +12,7 @@ type ScanResult = {
   status: 'Sent' | 'Skipped' | 'Failed' | 'Matched'; reason?: string;
 };
 
-const cronSchedule = { expression: '0 8 1 * *', timezone: 'Asia/Dubai' };
+const cronSchedule = { expression: '0 8 1 * *', timezone: process.env.CRON_TIMEZONE || 'Asia/Dubai' };
 const fmtAed = (v: number) => `AED ${Number(v || 0).toLocaleString('en', { maximumFractionDigits: 0 })}`;
 // Client/branch/recipient names come from the DB (lead/employee records the
 // recipient doesn't control end-to-end), but this HTML is emailed out

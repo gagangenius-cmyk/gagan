@@ -1,3 +1,4 @@
+import { resolveBranchAgreementProfile } from '@/lib/companyProfile';
 import { NextRequest, NextResponse } from 'next/server';
 import { sequelize } from '@/lib/sequelize';
 import { branchCurrencyError, resolveBranchCurrency } from '@/lib/branchCurrency';
@@ -104,7 +105,7 @@ export async function POST(request: NextRequest) {
     // pre-discount package/estimated value, which only applies as a fallback
     // when the caller never went through a quotation (no discount to apply).
     const agreementTotalAmount = Number(agreementData?.totalAmount ?? opportunity.estimatedValue ?? 0);
-    const agreementContent = generateAgreementContent(opportunity, { ...agreementData, endDate: agreementEndDate, totalAmount: agreementTotalAmount }, agreementNumber);
+    const agreementContent = await generateAgreementContent(opportunity, { ...agreementData, endDate: agreementEndDate, totalAmount: agreementTotalAmount }, agreementNumber);
 
     // Create agreement record in database
     const [agreementResult] = await sequelize.query(`
@@ -252,7 +253,8 @@ export async function GET(request: NextRequest) {
   }
 }
 
-function generateAgreementContent(opportunity: any, agreementData: any, agreementNumber: string): string {
+async function generateAgreementContent(opportunity: any, agreementData: any, agreementNumber: string): Promise<string> {
+  const legalProfile = await resolveBranchAgreementProfile(opportunity.branch_abbrv);
   const currentDate = new Date().toLocaleDateString();
 
   // Every CRM product now uses the branch's own signed master agreement
@@ -282,7 +284,7 @@ function generateAgreementContent(opportunity: any, agreementData: any, agreemen
     includedDeliverables: agreementData?.includedDeliverables || agreementData?.title || agreementData?.agreementTitle || '',
     expressExclusions: agreementData?.expressExclusions || '',
     specialTerms: agreementData?.specialTerms || agreementData?.specialConditions || agreementData?.terms || agreementData?.termsAndConditions || '',
-  });
+  }, legalProfile);
 }
 
 function generateDefaultTerms(opportunity: any, totalAmount: number): string {

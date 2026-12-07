@@ -1,12 +1,14 @@
+import { getSetting } from '@/lib/tenantSettings';
 import type { MetaRawLead, MetaCampaign } from './types';
 
-function apiVersion(): string {
-  return process.env.META_GRAPH_API_VERSION || 'v21.0';
+// Per-company settings (src/lib/tenantSettings.ts).
+async function apiVersion(): Promise<string> {
+  return (await getSetting('meta.graph_api_version')) || 'v21.0';
 }
 
-function pageToken(): string {
-  const t = process.env.META_PAGE_ACCESS_TOKEN;
-  if (!t) throw new Error('META_PAGE_ACCESS_TOKEN is not configured');
+async function pageToken(): Promise<string> {
+  const t = await getSetting('meta.page_access_token');
+  if (!t) throw new Error('The Meta page access token is not configured');
   return t;
 }
 
@@ -18,7 +20,7 @@ export async function fetchLeadFromMeta(leadgenId: string): Promise<MetaRawLead>
     'id', 'created_time', 'page_id', 'ad_id', 'adset_id', 'campaign_id', 'form_id', 'field_data',
   ].join(',');
 
-  const url = `${BASE}/${apiVersion()}/${leadgenId}?fields=${fields}&access_token=${pageToken()}`;
+  const url = `${BASE}/${await apiVersion()}/${leadgenId}?fields=${fields}&access_token=${await pageToken()}`;
 
   const res = await fetch(url, {
     method: 'GET',
@@ -37,7 +39,7 @@ export async function fetchLeadFromMeta(leadgenId: string): Promise<MetaRawLead>
 /** Fetches lead form details (name) from Meta Graph API */
 export async function fetchFormName(formId: string): Promise<string | null> {
   try {
-    const url = `${BASE}/${apiVersion()}/${formId}?fields=name&access_token=${pageToken()}`;
+    const url = `${BASE}/${await apiVersion()}/${formId}?fields=name&access_token=${await pageToken()}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return null;
     const data = await res.json() as { name?: string };
@@ -52,7 +54,7 @@ export async function fetchCampaigns(adAccountId: string): Promise<MetaCampaign[
   const fields = 'id,name,status,objective,daily_budget,lifetime_budget,insights{spend,impressions,clicks}';
   const results: MetaCampaign[] = [];
   let nextUrl: string | null =
-    `${BASE}/${apiVersion()}/act_${adAccountId}/campaigns?fields=${fields}&limit=100&access_token=${pageToken()}`;
+    `${BASE}/${await apiVersion()}/act_${adAccountId}/campaigns?fields=${fields}&limit=100&access_token=${await pageToken()}`;
 
   // Handle pagination
   while (nextUrl) {
@@ -72,8 +74,8 @@ export async function fetchCampaigns(adAccountId: string): Promise<MetaCampaign[
 /** Verifies the configured access token is valid */
 export async function testMetaConnection(): Promise<{ ok: boolean; message: string }> {
   try {
-    const token = pageToken();
-    const url = `${BASE}/${apiVersion()}/me?fields=id,name&access_token=${token}`;
+    const token = await pageToken();
+    const url = `${BASE}/${await apiVersion()}/me?fields=id,name&access_token=${token}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) {
       const body = await res.text().catch(() => '');

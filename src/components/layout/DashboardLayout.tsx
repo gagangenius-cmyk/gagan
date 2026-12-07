@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCompanyIdentity } from '@/components/company/useCompanyIdentity';
 import { canAccessAdminPath, getDefaultAdminPathForUser } from '@/lib/roleAccess';
 import { isCeo, isFoeOrCeo } from '@/lib/roleChecks';
 import FoeWorkloadSidebar, { type CounselorWorkload, type WorkloadPeriod } from '@/components/leads/FoeWorkloadSidebar';
@@ -82,6 +83,11 @@ interface GlobalSearchResult {
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const { user, logout, hasPermission, isLoading } = useAuth();
+  // Loaded once here so receipts/agreements printed from any admin page use
+  // this workspace's own company and branch details.
+  const companyIdentity = useCompanyIdentity();
+  const companyName = companyIdentity?.company.displayName || companyIdentity?.company.legalName || '';
+  const companyLogo = companyIdentity?.company.logoUrl || '';
   const router = useRouter();
   const pathname = usePathname();
   // Closed by default: on lg+ screens the sidebar is always visible regardless
@@ -319,6 +325,7 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
         { name: 'Campaigns', href: '/admin/campaigns', icon: MessageSquare, permission: 'campaigns.manage' },
         { name: 'Email Templates', href: '/admin/email-templates', icon: Mail, permission: 'templates.manage' },
         { name: 'Automation Rules', href: '/admin/automation-rules', icon: Zap, permission: 'automation.manage' },
+        { name: 'Company Settings', href: '/admin/company-settings', icon: Building, permission: 'settings.manage' },
         { name: 'Settings', href: '/admin/settings', icon: Settings, permission: 'settings.manage' },
       ]
     },
@@ -436,9 +443,13 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
         lg:translate-x-0 flex flex-col
       `}>
         <div className="dmc-one-brand flex items-center justify-between px-5 py-4 border-b border-[var(--cmg-border)] flex-shrink-0">
-          <div className="flex min-w-0 items-center">
+          <div className="flex min-w-0 items-center gap-3">
+            {companyLogo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={companyLogo} alt="" className="h-9 w-9 flex-shrink-0 rounded object-contain" />
+            ) : null}
             <div className="min-w-0">
-              <span className="dmc-one-title block leading-tight">Immigration Tool</span>
+              <span className="dmc-one-title block truncate leading-tight" title={companyName || undefined}>{companyName || 'Immigration Tool'}</span>
               <span className="dmc-one-subtitle mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
                 CRM
               </span>

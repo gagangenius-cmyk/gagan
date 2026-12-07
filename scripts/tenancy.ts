@@ -6,9 +6,12 @@
 //   tenant:create  --slug acme --name "Acme Immigration" --host acme.example.com
 //                  --admin-name "Jane Doe" --admin-username jane --admin-email jane@acme.test
 //                  [--country "United Arab Emirates"] [--branch "Head Office"] [--plan pro]
+//                  [--timezone Asia/Dubai] [--currency AED] [--legal-name "Acme Immigration LLC"]
 //                  (admin password: TENANT_ADMIN_PASSWORD env var, never a flag,
 //                   so it stays out of shell history)
-//   tenant:adopt   --slug dm --name "DM Consultants" --db crm_gagan --host crm.example.com [--mark-applied]
+//   tenant:adopt   --slug dm --name "DM Consultants" --db crm_gagan --host crm.example.com
+//                  [--applied-through 20261210_saved_reports_table.sql | --mark-applied] [--legacy-dm]
+//                  (--legacy-dm: the original DM database - keeps its own agreement templates)
 //   tenant:migrate --slug acme | --all
 //   tenant:status  --slug acme --status suspended
 
@@ -55,6 +58,7 @@ async function main() {
         hosts: flags.host || [],
         admin: { name: required('admin-name'), username: required('admin-username'), email: required('admin-email'), password },
         branch: { name: flag('branch'), country: flag('country') },
+        company: { legalName: flag('legal-name'), timezone: flag('timezone'), currency: flag('currency') },
         plan: flag('plan') || null,
         actor,
         log,
@@ -68,6 +72,8 @@ async function main() {
         dbName: required('db'),
         hosts: flags.host || [],
         markApplied: flag('mark-applied') === 'true',
+        appliedThrough: flag('applied-through'),
+        legacyDm: flag('legacy-dm') === 'true',
         actor,
         log,
       });

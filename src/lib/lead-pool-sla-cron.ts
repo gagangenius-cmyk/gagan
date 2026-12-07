@@ -58,7 +58,7 @@ export async function startLeadPoolSlaCron() {
         console.error('Lead pool SLA sweep failed:', error);
       }
     },
-    { timezone: 'Asia/Dubai', scheduled: true }
+    { timezone: process.env.CRON_TIMEZONE || 'Asia/Dubai', scheduled: true }
   );
 
   task.start();

@@ -26,6 +26,7 @@ x-app-common: &app-common
     dockerfile: Dockerfile.prod
     args:
       NEXT_PUBLIC_PUSHER_KEY: ${NEXT_PUBLIC_PUSHER_KEY:-}
+      NEXT_PUBLIC_TENANCY_MODE: ${TENANCY_MODE:-single}
       NEXT_PUBLIC_PUSHER_CLUSTER: ${NEXT_PUBLIC_PUSHER_CLUSTER:-}
   image: crm-app:latest
   env_file: .env.production

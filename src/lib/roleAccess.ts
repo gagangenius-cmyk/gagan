@@ -145,6 +145,7 @@ export const canAccessAdminPath = (user: AccessUser | null | undefined, pathname
     { test: (value) => value === '/admin/campaigns', permissions: ['campaigns.manage'] },
     { test: (value) => value === '/admin/email-templates', permissions: ['templates.manage'] },
     { test: (value) => value === '/admin/automation-rules', permissions: ['automation.manage'] },
+    { test: (value) => value === '/admin/company-settings', permissions: ['settings.manage'] },
   ];
 
   if (permissionPathRules.some((rule) => rule.test(path) && hasAnyPermission(rule.permissions))) return true;

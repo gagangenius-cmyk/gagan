@@ -57,6 +57,16 @@ export async function currentTenant(): Promise<Tenant> {
 }
 
 /**
+ * Runs `task` pinned to the current tenant - for work that outlives the
+ * request (fire-and-forget processing after a response is sent), so it never
+ * depends on request headers still being readable.
+ */
+export async function inCurrentTenant<T>(task: () => Promise<T>): Promise<T> {
+  if (!isMultiTenant()) return task();
+  return runWithTenant(await currentTenant(), task);
+}
+
+/**
  * Prefix for anything shared between tenants: cache keys and tags, rate-limit
  * buckets, realtime channels, stored file paths. '' in single-tenant mode, so
  * existing keys and paths are unchanged there.

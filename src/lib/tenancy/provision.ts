@@ -93,7 +93,13 @@ const sha256 = (text: string) => crypto.createHash('sha256').update(text).digest
 /** Applies every migrations/*.sql file the tenant has not recorded yet, in name order. */
 export async function migrateTenant(
   dbName: string,
-  options: { log?: Logger; markOnly?: boolean; conn?: mysql.Connection } = {},
+  options: {
+    log?: Logger;
+    markOnly?: boolean;
+    /** Record migrations up to and including this file as applied; run the rest. */
+    appliedThrough?: string;
+    conn?: mysql.Connection;
+  } = {},
 ): Promise<string[]> {
   const log = options.log || silent;
   const conn = options.conn || (await adminConnection());
@@ -108,15 +114,21 @@ export async function migrateTenant(
     const [rows] = await conn.query<mysql.RowDataPacket[]>('SELECT name FROM schema_migrations');
     const applied = new Set(rows.map((r) => String(r.name)));
     const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+    if (options.appliedThrough && !files.includes(options.appliedThrough)) {
+      throw new Error(`Unknown migration ${options.appliedThrough}`);
+    }
     const done: string[] = [];
+    let recorded = 0;
     for (const name of files) {
       if (applied.has(name)) continue;
       const file = path.join(MIGRATIONS_DIR, name);
-      if (!options.markOnly) await runScript(conn, file, log, { tolerateExisting: true });
+      const recordOnly = options.markOnly || (options.appliedThrough !== undefined && name <= options.appliedThrough);
+      if (recordOnly) recorded += 1;
+      else await runScript(conn, file, log, { tolerateExisting: true });
       await conn.query('INSERT INTO schema_migrations (name, checksum) VALUES (?, ?)', [name, sha256(fs.readFileSync(file, 'utf8'))]);
       done.push(name);
     }
-    if (options.markOnly && done.length) log(`  recorded ${done.length} migrations as already applied`);
+    if (recorded) log(`  recorded ${recorded} migrations as already applied`);
     return done;
   } finally {
     if (!options.conn) await conn.end();
@@ -179,6 +191,8 @@ export type ProvisionInput = {
   admin: { name: string; username: string; email: string; password: string };
   /** First branch; its country must match a crm_currency.country row. */
   branch?: { name?: string; country?: string; abbrv?: string };
+  /** Company profile defaults (editable later in Settings > Company). */
+  company?: { legalName?: string; timezone?: string; currency?: string };
   status?: TenantStatus;
   plan?: string | null;
   actor?: string;
@@ -241,6 +255,19 @@ export async function provisionTenant(input: ProvisionInput): Promise<Tenant> {
     });
     log(`  created branch #${branchId} and CEO account #${adminId} (${input.admin.username})`);
 
+    await conn.query(
+      `UPDATE crm_company_profile
+          SET display_name = ?, legal_name = ?, support_email = ?, timezone = ?, default_currency = ?
+        WHERE id = 1`,
+      [
+        input.name,
+        input.company?.legalName || input.name,
+        input.admin.email,
+        input.company?.timezone || 'UTC',
+        (input.company?.currency || 'USD').toUpperCase(),
+      ],
+    );
+
     for (const [i, host] of hosts.entries()) {
       await pool.query('INSERT INTO tenant_domains (host, tenant_id, is_primary) VALUES (?, ?, ?)', [host, tenantId, i === 0 ? 1 : 0]);
     }
@@ -270,6 +297,10 @@ export async function adoptExistingTenant(input: {
   dbName: string;
   hosts: string[];
   markApplied?: boolean;
+  /** See migrateTenant(): record up to this migration, run the newer ones. */
+  appliedThrough?: string;
+  /** The original DM Consultants database: keep its own templates and wording. */
+  legacyDm?: boolean;
   status?: TenantStatus;
   actor?: string;
   log?: Logger;
@@ -281,8 +312,21 @@ export async function adoptExistingTenant(input: {
   const hosts = [...new Set(input.hosts.map(normalizeHost).filter(Boolean))];
   if (!hosts.length) throw new Error('At least one host is required');
 
-  const applied = await migrateTenant(input.dbName, { log, markOnly: input.markApplied });
-  log(`  ${applied.length} migrations ${input.markApplied ? 'recorded' : 'applied'}`);
+  const applied = await migrateTenant(input.dbName, { log, markOnly: input.markApplied, appliedThrough: input.appliedThrough });
+  log(`  ${applied.length} migrations recorded or applied`);
+
+  const conn = await adminConnection();
+  try {
+    // sql-safe: quoteIdent() only accepts names matching DB_NAME_PATTERN
+    await conn.query(`USE ${quoteIdent(input.dbName)}`);
+    await conn.query('INSERT IGNORE INTO crm_company_profile (id) VALUES (1)');
+    await conn.query(
+      "UPDATE crm_company_profile SET display_name = IF(display_name = '', ?, display_name), legacy_dm_templates = ? WHERE id = 1",
+      [input.name, input.legacyDm ? 1 : 0],
+    );
+  } finally {
+    await conn.end();
+  }
 
   const pool = controlPool();
   const [created] = await pool.query<mysql.ResultSetHeader>(

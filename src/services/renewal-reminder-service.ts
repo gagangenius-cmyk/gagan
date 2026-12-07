@@ -63,7 +63,7 @@ export const renewalReminderRules: Array<{
 
 const ruleByType = new Map(renewalReminderRules.map((rule) => [rule.documentType, rule]));
 const msPerDay = 24 * 60 * 60 * 1000;
-const cronSchedule = { expression: '0 8 * * *', timezone: 'Asia/Dubai' };
+const cronSchedule = { expression: '0 8 * * *', timezone: process.env.CRON_TIMEZONE || 'Asia/Dubai' };
 const maxThresholdDays = Math.max(...renewalReminderRules.flatMap((rule) => rule.thresholds));
 
 const dateOnly = (value: Date) => value.toISOString().slice(0, 10);

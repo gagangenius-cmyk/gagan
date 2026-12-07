@@ -64,20 +64,23 @@ export interface GulfAgreementValues {
 // Safe defaults (Dubai) for any field a caller omits — mirrors the Dubai
 // branch profile so nothing renders blank if a caller only supplies the
 // dynamic client/lead fields.
+// Used only for fields a company has not filled in: blanks to complete by
+// hand, never another company's identity (this template is the default for
+// every workspace).
 const DEFAULTS = {
-  branchNameEn: 'Global Navigator LLC FZ',
-  branchNameAr: 'جلوبال نافيغيتور ذ.م.م',
-  branchAddressEn: '606, Latifa Towers, Trade Center 1, Sheikh Zayed Road, Dubai, UAE',
-  branchAddressAr: '606، أبراج لطيفة، المركز التجاري 1، شارع الشيخ زايد، دبي، الإمارات العربية المتحدة',
-  regulatoryLineEn: 'Professional Licence No. 766222 - Dubai Department of Economy and Tourism (DET)',
-  regulatoryLineAr: 'الرخصة المهنية رقم 766222 - دائرة الاقتصاد والسياحة في دبي',
-  idLabelEn: 'Emirates ID No.',
-  idLabelAr: 'رقم الهوية الإماراتية',
-  currencyCode: 'AED',
-  taxLineEn: 'VAT and any other tax shall be charged where legally applicable under UAE law.',
-  taxLineAr: 'تضاف ضريبة القيمة المضافة وأي ضريبة أخرى حيثما تكون واجبة التطبيق قانونًا بموجب قوانين دولة الإمارات.',
-  governingLawEn: 'This Agreement is governed by the laws of the Emirate of Dubai and the applicable federal laws of the United Arab Emirates. Subject to mandatory consumer or regulatory jurisdiction, the parties submit to the exclusive jurisdiction of the competent courts of Dubai, UAE. The English and Arabic texts are intended to correspond; if an inconsistency cannot be reconciled, the language given priority by mandatory local law shall prevail, otherwise the English text shall be used for contractual interpretation.',
-  governingLawAr: 'تخضع هذه الاتفاقية لـ قوانين إمارة دبي والقوانين الاتحادية واجبة التطبيق في دولة الإمارات العربية المتحدة. ومع مراعاة أي اختصاص إلزامي للمستهلك أو الجهات التنظيمية، ينعقد الاختصاص الحصري لـ محاكم دبي المختصة، الإمارات العربية المتحدة. يقصد أن يتطابق النصان الإنجليزي والعربي؛ وإذا تعذر التوفيق بينهما، تسود اللغة التي يمنحها القانون المحلي الإلزامي الأولوية، وإلا فيستخدم النص الإنجليزي لتفسير العقد.',
+  branchNameEn: '____________________',
+  branchNameAr: '____________________',
+  branchAddressEn: '____________________',
+  branchAddressAr: '____________________',
+  regulatoryLineEn: '',
+  regulatoryLineAr: '',
+  idLabelEn: 'ID No.',
+  idLabelAr: 'رقم الهوية',
+  currencyCode: 'USD',
+  taxLineEn: 'Taxes shall be charged where legally applicable.',
+  taxLineAr: 'تضاف الضرائب حيثما تكون واجبة التطبيق قانونًا.',
+  governingLawEn: 'This Agreement is governed by the laws of the jurisdiction in which the Company\'s contracting branch is registered, and the parties submit to the competent courts of that jurisdiction, subject to any mandatory consumer or regulatory jurisdiction.',
+  governingLawAr: 'تخضع هذه الاتفاقية لقوانين الدولة المسجل فيها فرع الشركة المتعاقد، وينعقد الاختصاص لمحاكمها المختصة، مع مراعاة أي اختصاص إلزامي للمستهلك أو الجهات التنظيمية.',
 };
 
 // The 15 clauses, verbatim, in the signed PDF's own order/numbering. Body

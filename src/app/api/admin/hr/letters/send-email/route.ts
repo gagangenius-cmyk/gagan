@@ -1,3 +1,4 @@
+import { getCompanyProfile } from '@/lib/companyProfile';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { sendEmail } from '@/lib/mailer';
@@ -18,7 +19,7 @@ export async function POST(request: NextRequest) {
 
     await sendEmail({
       to: body.to,
-      subject: body.subject || 'A letter from DM Consultants HR',
+      subject: body.subject || await defaultLetterSubject(),
       html: `<p>Please find your requested letter attached.</p>`,
       attachments: [{ filename: body.fileName, content: body.pdfBase64 }],
     });
@@ -29,4 +30,10 @@ export async function POST(request: NextRequest) {
     console.error('Failed to send HR letter email:', error);
     return NextResponse.json({ error: message }, { status: 502 });
   }
+}
+
+async function defaultLetterSubject(): Promise<string> {
+  const { company, legacyTemplates } = await getCompanyProfile();
+  const name = company.displayName || company.legalName || (legacyTemplates ? 'DM Consultants' : '');
+  return name ? `A letter from ${name} HR` : 'A letter from HR';
 }

@@ -1,3 +1,4 @@
+import { resolveBranchAgreementProfile } from '@/lib/companyProfile';
 import { NextRequest, NextResponse } from 'next/server';
 import { Op, QueryTypes, ValidationError, type Transaction } from 'sequelize';
 import { models, sequelize } from '@/models';
@@ -676,7 +677,7 @@ export async function POST(request: NextRequest) {
       includedDeliverables: agreementData.includedDeliverables || agreementData.agreementTitle || agreementData.title || '',
       expressExclusions: agreementData.expressExclusions || '',
       specialTerms: agreementData.specialTerms || agreementData.specialConditions || agreementData.terms || agreementData.termsAndConditions || '',
-    });
+    }, await resolveBranchAgreementProfile(branchCurrency.branchAbbrv));
     const agreement = await models.CrmcOpportunityAgreements.create({
       opportunityId,
       agreementNumber,

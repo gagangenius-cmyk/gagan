@@ -1,3 +1,5 @@
+import { getSetting } from '@/lib/tenantSettings';
+import { inCurrentTenant } from '@/lib/tenancy/context';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { QueryTypes } from 'sequelize';
@@ -21,9 +23,9 @@ export async function GET(request: NextRequest) {
   const token     = searchParams.get('hub.verify_token');
   const challenge = searchParams.get('hub.challenge');
 
-  const configuredToken = process.env.META_WEBHOOK_VERIFY_TOKEN;
+  const configuredToken = await getSetting('meta.webhook_verify_token');
   if (!configuredToken) {
-    console.error('[Meta Webhook] META_WEBHOOK_VERIFY_TOKEN is not set');
+    console.error('[Meta Webhook] Webhook verify token is not configured');
     return new NextResponse('Server misconfiguration', { status: 500 });
   }
 
@@ -48,7 +50,7 @@ export async function POST(request: NextRequest) {
   const rawBody = await request.text();
 
   const signature = request.headers.get('x-hub-signature-256');
-  if (!validateWebhookSignature(rawBody, signature)) {
+  if (!(await validateWebhookSignature(rawBody, signature))) {
     console.warn('[Meta Webhook] Invalid signature rejected');
     return new NextResponse('Invalid signature', { status: 403 });
   }
@@ -122,7 +124,8 @@ export async function POST(request: NextRequest) {
       }
     };
     // Fire-and-forget; Node.js keeps the event loop alive for in-flight promises
-    processAll().catch(err => console.error('[Meta Webhook] Batch processing error:', err));
+    // Pinned to this company: it runs after the response is sent.
+    inCurrentTenant(processAll).catch(err => console.error('[Meta Webhook] Batch processing error:', err));
   }
 
   return new NextResponse('OK', { status: 200 });

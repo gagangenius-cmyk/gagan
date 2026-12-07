@@ -5,7 +5,7 @@
 // Agreements page) should call this instead of importing the Gulf/India
 // renderers directly, so branch → template-variant selection lives in
 // exactly one place.
-import { getBranchAgreementProfile } from './branchAgreementProfiles';
+import { getBranchAgreementProfile, type BranchAgreementProfile } from './branchAgreementProfiles';
 import { renderAbuDhabiAgreement } from './AbuDhabiBilingualAgreementTemplate';
 import { renderGulfAgreement } from './bilingualAgreementTemplate';
 import { renderDubaiAgreement } from './DubaiBilingualAgreementTemplate';
@@ -42,11 +42,18 @@ export interface AgreementLeadData {
   agreementRenewalFee?: string;
 }
 
-export function renderAgreementForBranch(branchAbbrv: string | null | undefined, data: AgreementLeadData): string {
-  const profile = getBranchAgreementProfile(branchAbbrv);
-  const key = String(branchAbbrv || '').trim().toLowerCase();
+/**
+ * `profile`: required on the server (resolveBranchAgreementProfile()); in the
+ * browser it defaults to the workspace's loaded profile for the branch.
+ */
+export function renderAgreementForBranch(
+  branchAbbrv: string | null | undefined,
+  data: AgreementLeadData,
+  profile: BranchAgreementProfile = getBranchAgreementProfile(branchAbbrv),
+): string {
+  const key = profile.templateKey || 'generic';
 
-  if (profile.templateVariant === 'india') {
+  if (key === 'india') {
     return renderIndiaAgreement({
       agreementNumber: data.agreementNumber,
       agreementDate: data.agreementDate,
@@ -97,7 +104,7 @@ export function renderAgreementForBranch(branchAbbrv: string | null | undefined,
     idLabelAr: profile.idLabelAr,
   };
 
-  if (key === 'auh') {
+  if (key === 'abu-dhabi') {
     return renderAbuDhabiAgreement({
       ...gulfData,
       branchAddressEn: profile.addressEn,
@@ -105,7 +112,7 @@ export function renderAgreementForBranch(branchAbbrv: string | null | undefined,
     });
   }
 
-  if (key === 'dxb szr') {
+  if (key === 'dubai') {
     return renderDubaiAgreement({
       ...gulfData,
       branchAddressEn: profile.addressEn,
@@ -113,7 +120,7 @@ export function renderAgreementForBranch(branchAbbrv: string | null | undefined,
     });
   }
 
-  if (key === 'kwd') {
+  if (key === 'kuwait') {
     return renderKuwaitAgreement({
       ...gulfData,
       branchAddressEn: profile.addressEn,
@@ -121,7 +128,7 @@ export function renderAgreementForBranch(branchAbbrv: string | null | undefined,
     });
   }
 
-  if (key === 'doh old airport rd') {
+  if (key === 'qatar') {
     // Qatar's header has a single address slot (no separate contact-line
     // slot like the generic renderGulfAgreement) — concatenate the phone/
     // email contact line onto the address, matching the signed PDF layout.

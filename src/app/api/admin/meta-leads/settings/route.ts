@@ -1,3 +1,5 @@
+import { getSetting, type SettingKey } from '@/lib/tenantSettings';
+import { describeCrmEndpoint } from '@/lib/meta/crm-delivery';
 import { NextRequest, NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
 import { sequelize, connectDB } from '@/lib/sequelize';
@@ -34,16 +36,18 @@ export async function GET(request: NextRequest) {
     { type: QueryTypes.SELECT }
   );
 
-  // Never expose tokens — return env-configured values as masked status
+  // Never expose tokens — only whether each is configured (per company:
+  // Settings > Integrations, or the server env in single-tenant mode).
+  const status = async (key: SettingKey) => ((await getSetting(key)) ? '✓ set' : '✗ missing');
   return NextResponse.json({
     settings: row ?? null,
     envStatus: {
-      appId: process.env.META_APP_ID ? '✓ set' : '✗ missing',
-      appSecret: process.env.META_APP_SECRET ? '✓ set' : '✗ missing',
-      webhookVerifyToken: process.env.META_WEBHOOK_VERIFY_TOKEN ? '✓ set' : '✗ missing',
-      pageAccessToken: process.env.META_PAGE_ACCESS_TOKEN ? '✓ set' : '✗ missing',
-      graphApiVersion: process.env.META_GRAPH_API_VERSION || 'v21.0 (default)',
-      crmEndpoint: process.env.META_LEADS_CRM_ENDPOINT || 'https://cmgone.org/api/web-to-leads (default)',
+      appId: await status('meta.app_id'),
+      appSecret: await status('meta.app_secret'),
+      webhookVerifyToken: await status('meta.webhook_verify_token'),
+      pageAccessToken: await status('meta.page_access_token'),
+      graphApiVersion: await getSetting('meta.graph_api_version'),
+      crmEndpoint: await describeCrmEndpoint(),
     },
   });
 }

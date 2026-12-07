@@ -1,3 +1,4 @@
+import { describeCrmEndpoint } from '@/lib/meta/crm-delivery';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { testCrmDelivery } from '@/lib/meta/crm-delivery';
@@ -18,6 +19,6 @@ export async function POST(request: NextRequest) {
     // Mask response body for security — only show first 500 chars
     body: result.body?.slice(0, 500) ?? null,
     error: result.error,
-    endpoint: process.env.META_LEADS_CRM_ENDPOINT || 'https://cmgone.org/api/web-to-leads',
+    endpoint: await describeCrmEndpoint(),
   });
 }

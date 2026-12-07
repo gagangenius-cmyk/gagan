@@ -1,3 +1,4 @@
+import { getSetting } from '@/lib/tenantSettings';
 import crypto from 'crypto';
 import type { MetaWebhookPayload } from './types';
 
@@ -5,10 +6,10 @@ import type { MetaWebhookPayload } from './types';
  * Validates the X-Hub-Signature-256 header sent by Meta.
  * Uses timing-safe comparison to prevent timing attacks.
  */
-export function validateWebhookSignature(rawBody: string, signatureHeader: string | null): boolean {
-  const appSecret = process.env.META_APP_SECRET;
+export async function validateWebhookSignature(rawBody: string, signatureHeader: string | null): Promise<boolean> {
+  const appSecret = await getSetting('meta.app_secret');
   if (!appSecret) {
-    console.error('[Meta Webhook] META_APP_SECRET is not set — cannot validate signature');
+    console.error('[Meta Webhook] Meta app secret is not configured — cannot validate signature');
     return false;
   }
   if (!signatureHeader) return false;

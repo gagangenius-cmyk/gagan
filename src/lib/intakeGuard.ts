@@ -19,6 +19,8 @@
 // existing forms keep working until the keys / widget are deployed. Set
 // INTAKE_REQUIRE_VERIFICATION=false only to keep open mode deliberately.
 
+import { getSetting, type SettingKey } from '@/lib/tenantSettings';
+import { isMultiTenant } from '@/lib/tenancy/host';
 import crypto from 'crypto';
 
 export const MAX_INTAKE_BODY_BYTES = 32 * 1024;
@@ -29,8 +31,8 @@ type GuardResult =
   | { ok: true; data: Record<string, unknown> }
   | { ok: false; status: number; error: string };
 
-function configuredApiKeys(): string[] {
-  return String(process.env.INTAKE_API_KEYS || '')
+async function configuredApiKeys(): Promise<string[]> {
+  return String(await getSetting('intake.api_keys'))
     .split(',')
     .map((key) => key.trim())
     .filter((key) => key.length >= 16);
@@ -42,16 +44,16 @@ function safeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(left, right);
 }
 
-function hasValidApiKey(request: Request): boolean {
+async function hasValidApiKey(request: Request): Promise<boolean> {
   const provided = request.headers.get('x-api-key')
     || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
     || '';
   if (!provided) return false;
-  return configuredApiKeys().some((key) => safeEqual(key, provided));
+  return (await configuredApiKeys()).some((key) => safeEqual(key, provided));
 }
 
 async function hasValidTurnstileToken(token: string, ip: string): Promise<boolean> {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
+  const secret = await getSetting('intake.turnstile_secret');
   if (!secret || !token) return false;
   try {
     const body = new URLSearchParams({ secret, response: token });
@@ -93,10 +95,16 @@ export async function guardIntakeRequest(request: Request, ip: string): Promise<
     return { ok: false, status: 400, error: 'Invalid JSON body' };
   }
 
-  const keysConfigured = configuredApiKeys().length > 0;
-  const turnstileConfigured = Boolean(process.env.TURNSTILE_SECRET_KEY);
+  const keysConfigured = (await configuredApiKeys()).length > 0;
+  const turnstileConfigured = Boolean(await getSetting('intake.turnstile_secret'));
 
   if (!keysConfigured && !turnstileConfigured) {
+    // Multi-tenant mode: a workspace accepts public leads only once it has
+    // set an intake key or Turnstile (Settings > Integrations) - an open
+    // endpoint on every company's host would invite spam.
+    if (isMultiTenant()) {
+      return { ok: false, status: 503, error: 'Lead intake is not set up for this workspace' };
+    }
     if (process.env.NODE_ENV === 'production' && !warnedOpenMode && process.env.INTAKE_REQUIRE_VERIFICATION !== 'false') {
       warnedOpenMode = true;
       console.warn('[intake] INTAKE_API_KEYS / TURNSTILE_SECRET_KEY not set - public lead intake is accepting unverified submissions.');
@@ -104,7 +112,7 @@ export async function guardIntakeRequest(request: Request, ip: string): Promise<
     return { ok: true, data };
   }
 
-  if (keysConfigured && hasValidApiKey(request)) return { ok: true, data };
+  if (keysConfigured && await hasValidApiKey(request)) return { ok: true, data };
 
   const token = String(data['cf-turnstile-response'] || request.headers.get('x-turnstile-token') || '');
   if (turnstileConfigured && await hasValidTurnstileToken(token, ip)) {
@@ -113,6 +121,23 @@ export async function guardIntakeRequest(request: Request, ip: string): Promise<
   }
 
   return { ok: false, status: 401, error: 'Submission could not be verified' };
+}
+
+/**
+ * Adds the intake CORS headers to `response`, using the company's allowed
+ * origins setting `settingKey` (falling back to `fallbackKey`).
+ */
+export async function withIntakeCors(
+  response: Response,
+  request: Request,
+  settingKey: SettingKey,
+  fallbackKey?: SettingKey,
+): Promise<Response> {
+  const origins = (await getSetting(settingKey)) || (fallbackKey ? await getSetting(fallbackKey) : '');
+  for (const [name, value] of Object.entries(intakeCorsHeaders(request, origins))) {
+    response.headers.set(name, value);
+  }
+  return response;
 }
 
 /**

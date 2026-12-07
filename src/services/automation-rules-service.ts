@@ -201,7 +201,7 @@ export class AutomationRulesService {
     // Every 30 minutes - these are operational escalations (untouched leads,
     // overdue money), not once-a-day housekeeping like the renewal reminder
     // scan, so they need a tighter loop.
-    return { expression: '*/30 * * * *', timezone: 'Asia/Dubai' };
+    return { expression: '*/30 * * * *', timezone: process.env.CRON_TIMEZONE || 'Asia/Dubai' };
   }
 
   static async ensureTables() { return runOnce('AutomationRulesService.ensureTables', async () => {

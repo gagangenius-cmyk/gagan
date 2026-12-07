@@ -1,5 +1,6 @@
 'use client';
 
+import { companyDisplayName, usesLegacyDmIdentity } from '@/lib/companyIdentity';
 import { useState, useEffect, useCallback } from 'react';
 import {
   FileText, DollarSign, TrendingUp, TrendingDown, Search, RefreshCw,
@@ -95,7 +96,7 @@ export default function InvoicesPaymentsPage() {
   const printInvoice = (inv: Invoice) => {
     const w = window.open('', '_blank');
     if (!w) return;
-    const invBranchLabel = inv.branchName || 'DM Immigration Consultants';
+    const invBranchLabel = inv.branchName || (usesLegacyDmIdentity() ? 'DM Immigration Consultants' : companyDisplayName());
     const invLicenseLine = inv.branchLicenseNumber
       ? `${invBranchLabel} | Licence No. ${inv.branchLicenseNumber}`
       : invBranchLabel;

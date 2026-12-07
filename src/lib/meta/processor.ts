@@ -17,11 +17,9 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { fetchLeadFromMeta, fetchFormName } from './graph-api';
 import { parseFieldData, buildCrmPayload } from './mapping-engine';
-import { deliverToCrm, nextRetryAt } from './crm-delivery';
+import { deliverToCrm, describeCrmEndpoint, nextRetryAt } from './crm-delivery';
 import type { MetaLeadMapping, MetaLeadParsed } from './types';
 
-const CRM_ENDPOINT =
-  process.env.META_LEADS_CRM_ENDPOINT || 'https://cmgone.org/api/web-to-leads';
 
 async function getActiveSettings() {
   const [row] = await sequelize.query<{
@@ -202,7 +200,7 @@ export async function processWebhookEvent(eventId: number): Promise<void> {
       {
         replacements: {
           metaLeadId: metaLead.id,
-          endpoint: CRM_ENDPOINT,
+          endpoint: await describeCrmEndpoint(),
           payload: JSON.stringify(crmPayload),
         },
         type: QueryTypes.INSERT,

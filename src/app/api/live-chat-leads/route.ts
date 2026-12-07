@@ -7,14 +7,17 @@ import { resolveLeadReferenceId } from '@/lib/leadReferenceResolver';
 import { resolveBranchReference } from '@/lib/branchResolver';
 import { checkRateLimit, recordFailedAttempt, getClientIp } from '@/lib/rateLimiter';
 import { safeErrorMessage } from '@/lib/apiError';
-import { guardIntakeRequest, intakeCorsHeaders } from '@/lib/intakeGuard';
+import { guardIntakeRequest, withIntakeCors } from '@/lib/intakeGuard';
 
 // Public, unauthenticated intake endpoint (called cross-origin from the
 // marketing site/live chat widget) — throttle per source IP so it can't be
 // used to flood the leads table, since there's no auth to rate-limit by user.
 const INTAKE_RATE_LIMIT = { windowMs: 10 * 60 * 1000, maxAttempts: 20 };
 
-const corsHeaders = intakeCorsHeaders(null, process.env.LIVE_CHAT_TO_LEADS_ALLOWED_ORIGIN || process.env.WEB_TO_LEADS_ALLOWED_ORIGIN);
+// Allowed origins are a per-company setting (src/lib/tenantSettings.ts);
+// withIntakeCors() adds the headers to every response of this route.
+const corsHeaders: Record<string, string> = {};
+const withCors = (response: Response, request: Request) => withIntakeCors(response, request, 'intake.live_chat_origin', 'intake.web_to_leads_origin');
 
 const allowedLiveChatSources = ['Livechat - SEO', 'Livechat - Google Ads'] as const;
 
@@ -61,11 +64,11 @@ const normalizeLiveChatSource = (source: string): typeof allowedLiveChatSources[
   return null;
 };
 
-export async function OPTIONS() {
+async function handleOPTIONS(_request: Request) {
   return new NextResponse(null, { status: 204, headers: corsHeaders });
 }
 
-export async function GET() {
+async function handleGET(_request: Request) {
   return json({
     success: true,
     endpoint: '/api/live-chat-leads',
@@ -88,7 +91,7 @@ export async function GET() {
   });
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const rateLimitKey = `live-chat-leads:${getClientIp(request)}`;
     const rateLimit = await checkRateLimit(rateLimitKey, INTAKE_RATE_LIMIT);
@@ -328,4 +331,16 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+export async function OPTIONS(request: NextRequest) {
+  return withCors(await handleOPTIONS(request), request);
+}
+
+export async function GET(request: NextRequest) {
+  return withCors(await handleGET(request), request);
+}
+
+export async function POST(request: NextRequest) {
+  return withCors(await handlePOST(request), request);
 }

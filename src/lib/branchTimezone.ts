@@ -1,6 +1,8 @@
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { UAE_BRANCH_KEYWORDS } from '@/lib/branchCurrency';
+import { getCompanyProfile } from '@/lib/companyProfile';
+import { isMultiTenant } from '@/lib/tenancy/host';
 
 // crm_branch.branch holds the country name as free text (see branchCurrency.ts
 // for the same pattern used to resolve currency) - map the countries this
@@ -17,12 +19,12 @@ const COUNTRY_TIMEZONES: Array<{ pattern: RegExp; timeZone: string }> = [
 
 const DEFAULT_TIMEZONE = 'Asia/Dubai';
 
-export function resolveCountryTimezone(countryText: string | null | undefined): string {
+export function resolveCountryTimezone(countryText: string | null | undefined, fallback = DEFAULT_TIMEZONE): string {
   const text = String(countryText || '');
   for (const { pattern, timeZone } of COUNTRY_TIMEZONES) {
     if (pattern.test(text)) return timeZone;
   }
-  return DEFAULT_TIMEZONE;
+  return fallback;
 }
 
 /**
@@ -40,7 +42,15 @@ export async function resolveEmployeeTimezone(employeeId: string | number): Prom
      LIMIT 1`,
     { replacements: { employeeId }, type: QueryTypes.SELECT }
   );
-  return resolveCountryTimezone(row?.branchCountry);
+  // A branch in a country not listed above uses the company's own timezone
+  // (Settings > Company); DM's original deployment keeps Asia/Dubai.
+  return resolveCountryTimezone(row?.branchCountry, await companyFallbackTimezone());
+}
+
+async function companyFallbackTimezone(): Promise<string> {
+  if (!isMultiTenant()) return DEFAULT_TIMEZONE;
+  const { company } = await getCompanyProfile();
+  return company.timezone || 'UTC';
 }
 
 /**

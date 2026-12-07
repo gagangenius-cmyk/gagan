@@ -1,7 +1,23 @@
+import { getSetting } from '@/lib/tenantSettings';
+import { isMultiTenant } from '@/lib/tenancy/host';
+import { ingestWebLead } from '@/lib/webLeadIntake';
 import type { CrmPayload, DeliveryResult } from './types';
 
-const CRM_ENDPOINT =
-  process.env.META_LEADS_CRM_ENDPOINT || 'https://cmgone.org/api/web-to-leads';
+// Single-tenant deployments that never set an endpoint keep delivering to
+// the original external endpoint; a multi-tenant workspace without one gets
+// its Meta leads straight into its own CRM.
+const LEGACY_ENDPOINT = 'https://cmgone.org/api/web-to-leads';
+export const INTERNAL_ENDPOINT_LABEL = 'internal:web-to-leads';
+
+/** Where Meta leads go for the current company ('' = this CRM itself). */
+export async function resolveCrmEndpoint(): Promise<string> {
+  const configured = await getSetting('meta.crm_endpoint');
+  if (configured) return configured;
+  return isMultiTenant() ? '' : LEGACY_ENDPOINT;
+}
+
+/** For delivery records and the admin screen. */
+export const describeCrmEndpoint = async () => (await resolveCrmEndpoint()) || INTERNAL_ENDPOINT_LABEL;
 
 /** Exponential backoff delay in seconds for each retry attempt (0-indexed) */
 const RETRY_DELAYS_SECONDS = [
@@ -27,7 +43,22 @@ export function nextRetryAt(retryCount: number): string | null {
  */
 export async function deliverToCrm(payload: CrmPayload): Promise<DeliveryResult> {
   try {
-    const res = await fetch(CRM_ENDPOINT, {
+    const endpoint = await resolveCrmEndpoint();
+    if (!endpoint) {
+      const result = await ingestWebLead(payload as unknown as Record<string, unknown>, {
+        ip: '',
+        userAgent: 'Meta Lead Ads',
+        host: '',
+      });
+      const ok = result.status >= 200 && result.status < 300;
+      return {
+        success: ok,
+        status: result.status,
+        body: JSON.stringify(result.body).slice(0, 2000),
+        error: ok ? null : `Lead was not created (${result.status})`,
+      };
+    }
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),

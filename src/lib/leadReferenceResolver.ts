@@ -38,6 +38,13 @@ const referenceAliases: Partial<Record<string, Record<string, string[]>>> = {
     // the prefixed variants below exist - so it must be aliased or every
     // imported row using it silently fails to resolve and gets dropped.
     whatsapp: ['WhatsApp (Direct)', 'WhatsApp Ads', 'WhatsApp SEO'],
+    // Meta Lead Ads deliveries (src/lib/meta/mapping-engine.ts) send
+    // "Facebook Lead Ads"; the seeded source is "Meta (Facebook/Instagram)".
+    'facebook lead ads': ['Facebook Lead Ads', 'Meta (Facebook/Instagram)'],
+    'instagram lead ads': ['Instagram Lead Ads', 'Meta (Facebook/Instagram)'],
+    facebook: ['Facebook', 'Meta (Facebook/Instagram)'],
+    instagram: ['Instagram', 'Meta (Facebook/Instagram)'],
+    meta: ['Meta', 'Meta (Facebook/Instagram)'],
   },
 };
 

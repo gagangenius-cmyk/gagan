@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 import { CompanyProfileValidationError, getCompanyIdentityPayload, updateCompanyProfile } from '@/lib/companyProfile';
 import { safeErrorMessage } from '@/lib/apiError';
 
@@ -13,6 +14,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Send { company: { ... } }' }, { status: 400 });
     }
     await updateCompanyProfile(body.company, auth.id);
+    await recordSecurityEvent({ event: 'settings.updated', request, actor: employeeActor(auth), target: { type: 'company_profile' }, detail: { fields: Object.keys(body.company) } });
     return NextResponse.json(await getCompanyIdentityPayload());
   } catch (error) {
     if (error instanceof CompanyProfileValidationError) {

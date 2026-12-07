@@ -5,6 +5,7 @@ import { checkRateLimit, recordFailedAttempt, clearRateLimit, getClientIp } from
 import { captureError } from '@/lib/errorTracking';
 import { startStaffSession } from '@/lib/staffSession';
 import { tokenAudience } from '@/lib/tenancy/host';
+import { recordSecurityEvent } from '@/lib/securityAudit';
 
 // Second step of login for MFA-enrolled employees (see /api/auth/login,
 // which withholds the real auth-token cookie and issues a 5-minute
@@ -42,6 +43,7 @@ export async function POST(request: NextRequest) {
     const ok = await verifyLoginCode(employeeId, code);
     if (!ok) {
       await recordFailedAttempt(rateLimitKey);
+      await recordSecurityEvent({ event: 'auth.mfa_verify', outcome: 'failure', request, actor: { id: employeeId }, detail: { reason: 'invalid_code' } });
       return NextResponse.json({ message: 'Invalid verification code' }, { status: 401 });
     }
     await clearRateLimit(rateLimitKey);
@@ -73,6 +75,7 @@ export async function POST(request: NextRequest) {
     // 15-minute access token + rotating refresh token (src/lib/sessions.ts).
     await startStaffSession(request, response, authUser);
     response.cookies.set('mfa-pending-token', '', { httpOnly: true, maxAge: 0 });
+    await recordSecurityEvent({ event: 'auth.mfa_verify', request, actor: { id: authUser.id, name: authUser.name } });
 
     return response;
   } catch (error) {

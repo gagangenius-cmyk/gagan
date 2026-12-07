@@ -6,6 +6,7 @@ import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { checkRateLimit, recordFailedAttempt, clearRateLimit } from '@/lib/rateLimiter';
 import { HRService } from '@/services/hr-service';
 import { revokeAllSessionsForEmployee } from '@/lib/sessions';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -45,6 +46,7 @@ export async function POST(request: NextRequest) {
 
   if (!passwordOk) {
     await recordFailedAttempt(rateLimitKey);
+    await recordSecurityEvent({ event: 'auth.password_changed', outcome: 'failure', request, actor: employeeActor(currentUser), detail: { reason: 'wrong_current_password' } });
     return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 });
   }
   await clearRateLimit(rateLimitKey);
@@ -56,6 +58,7 @@ export async function POST(request: NextRequest) {
   );
   // Sign out every other device; the current session stays signed in.
   await revokeAllSessionsForEmployee(currentUser.id, 'password_change', currentUser.sid);
+  await recordSecurityEvent({ event: 'auth.password_changed', request, actor: employeeActor(currentUser), detail: { otherSessionsRevoked: true } });
 
   return NextResponse.json({ success: true });
 }

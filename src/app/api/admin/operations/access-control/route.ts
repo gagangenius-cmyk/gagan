@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 import { getModulePermissionsForRole } from '@/lib/modulePermissions';
 import { assertSeatCapacity, planLimitResponse } from '@/lib/billing/entitlements';
 
@@ -79,6 +80,7 @@ export async function POST(request: NextRequest) {
     `INSERT INTO crm_employee_access_log (employee_id, action, reason, actor_id) VALUES (:employeeId, :logAction, :reason, :actorId)`,
     { replacements: { employeeId, logAction: action === 'freeze' ? 'frozen' : 'restored', reason, actorId: auth.id } }
   );
+  await recordSecurityEvent({ event: 'user.status_changed', request, actor: employeeActor(auth), target: { type: 'employee', id: employeeId }, detail: { action, reason } });
 
   return NextResponse.json({ success: true });
 }

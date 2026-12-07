@@ -5,6 +5,7 @@ import { isMfaEnabled } from '@/lib/mfa';
 import { captureError } from '@/lib/errorTracking';
 import { startStaffSession } from '@/lib/staffSession';
 import { tokenAudience } from '@/lib/tenancy/host';
+import { recordSecurityEvent } from '@/lib/securityAudit';
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,6 +24,7 @@ export async function POST(request: NextRequest) {
     const rateLimitKey = `${getClientIp(request)}:${String(username).toLowerCase().trim()}`;
     const rateLimit = await checkRateLimit(rateLimitKey);
     if (!rateLimit.allowed) {
+      await recordSecurityEvent({ event: 'auth.login', outcome: 'failure', request, actor: null, detail: { username: String(username).slice(0, 100), reason: 'rate_limited' } });
       return NextResponse.json(
         { message: 'Too many login attempts. Please try again in a few minutes.' },
         { status: 429, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
@@ -34,6 +36,7 @@ export async function POST(request: NextRequest) {
 
     if (!authUser) {
       await recordFailedAttempt(rateLimitKey);
+      await recordSecurityEvent({ event: 'auth.login', outcome: 'failure', request, actor: null, detail: { username: String(username).slice(0, 100), reason: 'invalid_credentials' } });
       return NextResponse.json(
         { message: 'Invalid email or password' },
         { status: 401 }
@@ -48,6 +51,7 @@ export async function POST(request: NextRequest) {
     // profile) fall straight through to the unchanged response below, so
     // rolling this out can't lock out or disrupt any existing login.
     if (await isMfaEnabled(authUser.id).catch(() => false)) {
+      await recordSecurityEvent({ event: 'auth.login', request, actor: { id: authUser.id, name: authUser.name }, detail: { stage: 'password', next: 'mfa' } });
       const pendingResponse = NextResponse.json({
         mfaRequired: true,
         message: 'Enter your authenticator app code to continue',
@@ -83,6 +87,7 @@ export async function POST(request: NextRequest) {
 
     // 15-minute access token + rotating refresh token (src/lib/sessions.ts).
     await startStaffSession(request, response, authUser);
+    await recordSecurityEvent({ event: 'auth.login', request, actor: { id: authUser.id, name: authUser.name } });
 
     return response;
   } catch (error) {

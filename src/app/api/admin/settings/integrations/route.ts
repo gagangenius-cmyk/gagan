@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 import { describeSettings, SettingValidationError, updateSettings } from '@/lib/tenantSettings';
 import { safeErrorMessage } from '@/lib/apiError';
 
@@ -25,6 +26,8 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Send { settings: { key: value } }' }, { status: 400 });
     }
     await updateSettings(body.settings, auth.id);
+    // Keys only: several of these values are secrets.
+    await recordSecurityEvent({ event: 'settings.updated', request, actor: employeeActor(auth), target: { type: 'integration_settings' }, detail: { keys: Object.keys(body.settings) } });
     return NextResponse.json({ settings: await describeSettings() });
   } catch (error) {
     if (error instanceof SettingValidationError) {

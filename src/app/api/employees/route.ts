@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { CrmEmployee, CrmRole, CrmBranch, CrmRegion } from '@/models'
 import { Op } from 'sequelize'
 import { requireAuth, isAuthError } from '@/lib/apiAuth'
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 import { parseLimit } from '@/lib/pagination';
 import { assertSeatCapacity, planLimitResponse } from '@/lib/billing/entitlements';
 
@@ -107,6 +108,7 @@ export async function POST(request: NextRequest) {
       ]
     });
 
+    await recordSecurityEvent({ event: 'user.created', request, actor: employeeActor(auth), target: { type: 'employee', id: (employeeWithRelations as { id?: number } | null)?.id ?? null } })
     return NextResponse.json(employeeWithRelations, { status: 201 })
   } catch (error) {
     const limited = planLimitResponse(error)

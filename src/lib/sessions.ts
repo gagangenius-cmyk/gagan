@@ -99,7 +99,8 @@ const SESSION_COLUMNS = `id, employee_id, revoked_at,
 
 export type RotationResult =
   | { ok: true; employeeId: number; sessionId: string; refreshToken: string | null }
-  | { ok: false; reason: 'unknown' | 'expired' | 'revoked' | 'reused' };
+  | { ok: false; reason: 'unknown' | 'expired' | 'revoked' }
+  | { ok: false; reason: 'reused'; employeeId: number; sessionId: string };
 
 /**
  * Validates a refresh token and rotates it. `refreshToken` in the result is
@@ -132,7 +133,7 @@ export async function rotateSession(refreshToken: string, meta: SessionMeta = {}
         { replacements: { id: previous.id }, transaction },
       );
       console.warn(`[sessions] refresh token reuse detected; session ${previous.id} (employee ${previous.employee_id}) revoked`);
-      return { ok: false, reason: 'reused' } as const;
+      return { ok: false, reason: 'reused', employeeId: previous.employee_id, sessionId: previous.id } as const;
     }
 
     if (current.revoked_at) return { ok: false, reason: 'revoked' } as const;

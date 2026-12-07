@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { verifyPassword } from '@/lib/auth';
 import { disableMfa } from '@/lib/mfa';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 import { CrmEmployee } from '@/models';
 
 // Requires the current password (not just an active session) to disable —
@@ -20,10 +21,12 @@ export async function POST(request: NextRequest) {
     const stored = employee?.password ?? '';
     const passwordOk = stored ? await verifyPassword(password, stored) : false;
     if (!passwordOk) {
+      await recordSecurityEvent({ event: 'auth.mfa_disabled', outcome: 'failure', request, actor: employeeActor(auth), detail: { reason: 'wrong_password' } });
       return NextResponse.json({ error: 'Incorrect password' }, { status: 401 });
     }
 
     await disableMfa(auth.id);
+    await recordSecurityEvent({ event: 'auth.mfa_disabled', request, actor: employeeActor(auth) });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Failed to disable MFA:', error);

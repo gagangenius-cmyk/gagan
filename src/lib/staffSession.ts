@@ -7,6 +7,7 @@ import { generateToken, buildAuthSessionForEmployeeId, type AuthUser } from '@/l
 import { createSession, rotateSession, setSessionCookies, revokeSessionByRefreshToken } from '@/lib/sessions';
 import { getClientIp } from '@/lib/rateLimiter';
 import { tokenAudience } from '@/lib/tenancy/host';
+import { recordSecurityEvent } from '@/lib/securityAudit';
 
 const metaOf = (request: NextRequest) => ({
   ip: getClientIp(request),
@@ -26,7 +27,16 @@ export async function startStaffSession(request: NextRequest, response: NextResp
  */
 export async function refreshStaffSession(request: NextRequest, refreshToken: string) {
   const rotation = await rotateSession(refreshToken, metaOf(request));
-  if (!rotation.ok) return null;
+  if (!rotation.ok) {
+    if (rotation.reason === 'reused') {
+      // A refresh token used twice means it was copied: the session is revoked.
+      await recordSecurityEvent({
+        event: 'auth.session_reuse', outcome: 'failure', request,
+        actor: { type: 'employee', id: rotation.employeeId }, detail: { sessionId: rotation.sessionId, action: 'session_revoked' },
+      });
+    }
+    return null;
+  }
   const user = await buildAuthSessionForEmployeeId(rotation.employeeId);
   if (!user) {
     // Deactivated (status != 1) or deleted: end the session for good.

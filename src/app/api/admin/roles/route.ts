@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 import { isCeo } from '@/lib/roleChecks';
 import { CrmRole } from '@/models/CrmRole';
 import type { CrmRoleAttributes } from '@/models/CrmRole';
@@ -82,7 +83,9 @@ export async function POST(request: NextRequest) {
       ? await CrmRole.findOne({ where: { name: body.name } })
       : null;
 
-    return NextResponse.json(serializeRole(createdRole || newRole), { status: 201 });
+    const created = createdRole || newRole;
+    await recordSecurityEvent({ event: 'role.created', request, actor: employeeActor(auth), target: { type: 'role', id: created.getDataValue('id') }, detail: { name: body?.name ?? null } });
+    return NextResponse.json(serializeRole(created), { status: 201 });
   } catch (error) {
     console.error('Error creating role:', error);
     return NextResponse.json(
@@ -109,6 +112,7 @@ export async function PUT(request: NextRequest) {
     }
 
     await role.update(updateData);
+    await recordSecurityEvent({ event: 'role.updated', request, actor: employeeActor(auth), target: { type: 'role', id }, detail: { fields: Object.keys(updateData ?? {}) } });
 
     return NextResponse.json(serializeRole(role));
   } catch (error) {
@@ -140,6 +144,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     await role.destroy();
+    await recordSecurityEvent({ event: 'role.deleted', request, actor: employeeActor(auth), target: { type: 'role', id }, detail: { name: role.getDataValue('name') ?? null } });
 
     return NextResponse.json({ message: 'Role deleted successfully' });
   } catch (error) {

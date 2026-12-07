@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
 import { safeErrorMessage } from '@/lib/apiError';
 
@@ -334,6 +335,10 @@ export async function POST(request: NextRequest) {
         break;
     }
 
+    await recordSecurityEvent({
+      event: 'data.exported', request, actor: employeeActor(auth), target: { type: 'report' },
+      detail: { name: String(body.config.name).slice(0, 120), format: body.config.format },
+    });
     // Create response
     const response = new NextResponse(content);
     response.headers.set('Content-Type', contentType);

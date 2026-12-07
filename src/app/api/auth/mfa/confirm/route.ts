@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { confirmEnrollment } from '@/lib/mfa';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 
 // Step 2 of enrollment: proves the employee actually captured a working
 // secret before MFA is switched on for their account, and hands back the
@@ -20,6 +21,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid verification code. Please scan the QR code again and try once more.' }, { status: 400 });
     }
 
+    await recordSecurityEvent({ event: 'auth.mfa_enrolled', request, actor: employeeActor(auth) });
     return NextResponse.json({ success: true, backupCodes: result.backupCodes });
   } catch (error) {
     console.error('Failed to confirm MFA enrollment:', error);

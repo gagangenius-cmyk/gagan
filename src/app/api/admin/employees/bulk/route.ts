@@ -3,6 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 import { assertSeatCapacity, planLimitResponse } from '@/lib/billing/entitlements';
 
 // Deliberately bypasses HRService.updateEmployee() for activate/deactivate: that
@@ -31,6 +32,7 @@ export async function PATCH(request: NextRequest) {
         'UPDATE crm_employee SET status = :status WHERE id IN (:ids)',
         { replacements: { status, ids: numericIds }, type: QueryTypes.UPDATE }
       );
+      await recordSecurityEvent({ event: 'user.status_changed', request, actor: employeeActor(auth), target: { type: 'employee', id: numericIds.join(',').slice(0, 64) }, detail: { action, ids: numericIds } });
       return NextResponse.json({ success: true, updated: numericIds.length });
     }
 
@@ -38,6 +40,7 @@ export async function PATCH(request: NextRequest) {
       for (const id of numericIds) {
         await HRService.softDeleteEmployee(id);
       }
+      await recordSecurityEvent({ event: 'user.status_changed', request, actor: employeeActor(auth), target: { type: 'employee', id: numericIds.join(',').slice(0, 64) }, detail: { action: 'deleted', ids: numericIds } });
       return NextResponse.json({ success: true, deleted: numericIds.length });
     }
 

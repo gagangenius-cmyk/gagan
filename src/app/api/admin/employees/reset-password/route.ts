@@ -4,6 +4,7 @@ import { connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
 import { revokeAllSessionsForEmployee } from '@/lib/sessions';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -26,6 +27,7 @@ export async function POST(request: NextRequest) {
     const result = await HRService.resetEmployeePassword(id);
     // The employee's existing sessions must not outlive the reset.
     await revokeAllSessionsForEmployee(id, 'password_reset');
+    await recordSecurityEvent({ event: 'auth.password_reset_by_admin', request, actor: employeeActor(auth), target: { type: 'employee', id } });
     return NextResponse.json(result);
   } catch (error) {
     const message = safeErrorMessage(error, 'Failed to reset password');

@@ -5,11 +5,19 @@ import { HRService } from '@/services/hr-service';
 import { verifyToken } from '@/lib/auth';
 import { isCeo } from '@/lib/roleChecks';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 import { safeErrorMessage } from '@/lib/apiError';
 import { planLimitResponse } from '@/lib/billing/entitlements';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
+
+// Access-relevant fields are logged with their new values; everything else only by name.
+const ACCESS_FIELDS = ['role', 'status', 'branch', 'region', 'type', 'username', 'email', 'cemail'];
+const changeSummary = (body: Record<string, unknown>) => ({
+  fields: Object.keys(body).filter((key) => key !== 'id' && !/password/i.test(key)).slice(0, 60),
+  access: Object.fromEntries(ACCESS_FIELDS.filter((key) => key in body).map((key) => [key, body[key]])),
+});
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['employees.manage', 'hr.view', 'hr.self']);
@@ -117,6 +125,10 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const employee = await HRService.createEmployee(body);
+    await recordSecurityEvent({
+      event: 'user.created', request, actor: employeeActor(auth),
+      target: { type: 'employee', id: (employee as { id?: number } | null)?.id ?? null }, detail: changeSummary(body ?? {}),
+    });
     return NextResponse.json(employee, { status: 201 });
   } catch (error) {
     const limited = planLimitResponse(error);
@@ -138,6 +150,7 @@ export async function PUT(request: NextRequest) {
     }
     const employee = await HRService.updateEmployee({ ...body, id });
     if (!employee) return NextResponse.json({ error: 'Employee not found' }, { status: 404 });
+    await recordSecurityEvent({ event: 'user.updated', request, actor: employeeActor(auth), target: { type: 'employee', id }, detail: changeSummary(body ?? {}) });
     return NextResponse.json(employee);
   } catch (error) {
     const limited = planLimitResponse(error);
@@ -162,7 +175,9 @@ export async function DELETE(request: NextRequest) {
     if (!Number.isFinite(id)) {
       return NextResponse.json({ error: 'Valid employee id is required' }, { status: 400 });
     }
-    return NextResponse.json(await HRService.softDeleteEmployee(id));
+    const removed = await HRService.softDeleteEmployee(id);
+    await recordSecurityEvent({ event: 'user.status_changed', request, actor: employeeActor(currentUser), target: { type: 'employee', id }, detail: { action: 'deleted' } });
+    return NextResponse.json(removed);
   } catch (error) {
     console.error('Error deleting employee:', error);
     return NextResponse.json({ error: 'Failed to delete employee' }, { status: 500 });

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 import {
   CompanyProfileValidationError,
   deleteBranchLegalProfile,
@@ -28,6 +29,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Send { profile: { ... } }' }, { status: 400 });
     }
     await saveBranchLegalProfile(branchId, body.profile, auth.id);
+    await recordSecurityEvent({ event: 'settings.updated', request, actor: employeeActor(auth), target: { type: 'branch_legal_profile', id: branchId }, detail: { fields: Object.keys(body.profile) } });
     await invalidateCompanyProfileCache();
     return NextResponse.json(await getCompanyIdentityPayload());
   } catch (error) {
@@ -47,6 +49,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   if (!branchId) return NextResponse.json({ error: 'Invalid branch' }, { status: 400 });
   try {
     await deleteBranchLegalProfile(branchId);
+    await recordSecurityEvent({ event: 'settings.updated', request, actor: employeeActor(auth), target: { type: 'branch_legal_profile', id: branchId }, detail: { action: 'reset_to_default' } });
     await invalidateCompanyProfileCache();
     return NextResponse.json(await getCompanyIdentityPayload());
   } catch (error) {

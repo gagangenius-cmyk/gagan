@@ -4,6 +4,7 @@ import { resolveLeadAssignment } from '@/lib/assignmentRuleEngine'
 import { QueryTypes } from 'sequelize'
 import * as XLSX from 'xlsx'
 import { verifyToken } from '@/lib/auth'
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 import { isCeo, isFoeOrBranchManagerOrCeo, isBranchManagerOrCeo, isCounsellor } from '@/lib/roleChecks'
 import { checkForDuplicate, findExistingLead, recordDuplicateLeadAttempt, normalizePhone, checkForFuzzyDuplicate } from '@/lib/duplicateLeadCheck'
 import { resolveLeadReferenceId, resolveLeadReferences } from '@/lib/leadReferenceResolver'
@@ -401,6 +402,10 @@ export async function GET(request: NextRequest) {
         'Created': lead.created
       })))
 
+      await recordSecurityEvent({
+        event: 'data.exported', request, actor: employeeActor(currentUser), target: { type: 'leads' },
+        detail: { format: 'xlsx', rows: leads.length, filters: Object.fromEntries([...searchParams.entries()].filter(([key]) => key !== 'exportType')) },
+      })
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, 'Leads')
       const excelBuffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })

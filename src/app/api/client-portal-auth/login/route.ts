@@ -3,6 +3,7 @@ import { ClientPortalService } from '@/services/client-portal-service';
 import { generateClientToken } from '@/lib/clientAuth';
 import { checkRateLimit, recordFailedAttempt, clearRateLimit, getClientIp } from '@/lib/rateLimiter';
 import { tokenAudience } from '@/lib/tenancy/host';
+import { recordSecurityEvent } from '@/lib/securityAudit';
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,9 +24,11 @@ export async function POST(request: NextRequest) {
     const client = await ClientPortalService.authenticate(String(email).trim().toLowerCase(), String(password));
     if (!client) {
       await recordFailedAttempt(rateLimitKey);
+      await recordSecurityEvent({ event: 'client.login', outcome: 'failure', request, actor: { type: 'client' }, detail: { email: String(email).trim().toLowerCase().slice(0, 190) } });
       return NextResponse.json({ error: 'Invalid credentials, or your case is no longer verified — please contact your counselor' }, { status: 401 });
     }
     await clearRateLimit(rateLimitKey);
+    await recordSecurityEvent({ event: 'client.login', request, actor: { type: 'client', id: client.leadId, name: client.name }, target: { type: 'lead', id: client.leadId } });
 
     const token = generateClientToken({ leadId: client.leadId, email: client.email, name: client.name }, tokenAudience(request.headers));
 

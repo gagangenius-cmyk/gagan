@@ -4,6 +4,7 @@ import { CrmPermission } from '@/models/CrmPermission';
 import { CrmRolePermission } from '@/models/CrmRolePermission';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { recordSecurityEvent, employeeActor } from '@/lib/securityAudit';
 
 export async function GET(
   request: NextRequest,
@@ -81,6 +82,10 @@ export async function PUT(
       );
     }
 
+    await recordSecurityEvent({
+      event: 'permissions.updated', request, actor: employeeActor(auth), target: { type: 'role', id: roleId },
+      detail: { granted: permissions.map((permission) => permission.getDataValue('permission_key')) },
+    });
     return NextResponse.json({ roleId, grantedCount: permissionIds.length });
   } catch (error) {
     console.error('Error updating role permissions:', error);

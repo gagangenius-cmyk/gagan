@@ -5,6 +5,7 @@ import { verifyToken } from '@/lib/auth';
 import { isCeo } from '@/lib/roleChecks';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { parseLimit } from '@/lib/pagination';
+import { assertBranchCapacity, planLimitResponse } from '@/lib/billing/entitlements';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['branches.manage']);
@@ -71,6 +72,7 @@ export async function POST(request: NextRequest) {
   if (isAuthError(auth)) return auth;
   try {
     const body = await request.json();
+    await assertBranchCapacity(1);
 
     const newBranch = await CrmBranch.create({
       ...body,
@@ -79,6 +81,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(newBranch.get({ plain: true }), { status: 201 });
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     console.error('Error creating branch:', error);
     return NextResponse.json(
       { error: 'Failed to create branch' },
@@ -103,10 +107,16 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    // Re-activating a branch takes one of the plan's branches again.
+    if (updateData.status !== undefined && Number(updateData.status) === 1 && Number(branch.status) !== 1) {
+      await assertBranchCapacity(1);
+    }
     await branch.update(updateData);
 
     return NextResponse.json(branch.get({ plain: true }));
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     console.error('Error updating branch:', error);
     return NextResponse.json(
       { error: 'Failed to update branch' },

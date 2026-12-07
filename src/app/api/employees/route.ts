@@ -3,6 +3,7 @@ import { CrmEmployee, CrmRole, CrmBranch, CrmRegion } from '@/models'
 import { Op } from 'sequelize'
 import { requireAuth, isAuthError } from '@/lib/apiAuth'
 import { parseLimit } from '@/lib/pagination';
+import { assertSeatCapacity, planLimitResponse, requestSeatSync } from '@/lib/billing/entitlements';
 
 export async function GET(request: NextRequest) {
   // Read-only listing also accepts counselors.manage - Branch Manager holds
@@ -78,10 +79,12 @@ export async function POST(request: NextRequest) {
   if (isAuthError(auth)) return auth
   try {
     const data = await request.json()
+    const status = data.status || 1
+    if (Number(status) === 1) await assertSeatCapacity(1)
 
     const employee = await CrmEmployee.create({
       ...data,
-      status: data.status || 1,
+      status,
       crea: 1, // Should be current user ID
       wfh: data.wfh || 0
     });
@@ -104,8 +107,11 @@ export async function POST(request: NextRequest) {
       ]
     });
 
+    requestSeatSync()
     return NextResponse.json(employeeWithRelations, { status: 201 })
   } catch (error) {
+    const limited = planLimitResponse(error)
+    if (limited) return limited
     console.error('Error creating employee:', error)
     return NextResponse.json(
       { error: 'Internal server error' },

@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompanyIdentity } from '@/components/company/useCompanyIdentity';
+import { useBilling } from '@/components/billing/useBilling';
+import { BillingBanner, PlanUpgradeNotice } from '@/components/billing/BillingNotices';
+import { featureForPagePath } from '@/lib/billing/plans';
 import { canAccessAdminPath, getDefaultAdminPathForUser } from '@/lib/roleAccess';
 import { isCeo, isFoeOrCeo } from '@/lib/roleChecks';
 import FoeWorkloadSidebar, { type CounselorWorkload, type WorkloadPeriod } from '@/components/leads/FoeWorkloadSidebar';
@@ -88,6 +91,12 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const companyIdentity = useCompanyIdentity();
   const companyName = companyIdentity?.company.displayName || companyIdentity?.company.legalName || '';
   const companyLogo = companyIdentity?.company.logoUrl || '';
+  // Plan, limits and trial state: hides modules the plan does not include.
+  const { billing } = useBilling();
+  const planHides = (href: string) => {
+    const feature = featureForPagePath(href);
+    return Boolean(feature && billing && !billing.features[feature]);
+  };
   const router = useRouter();
   const pathname = usePathname();
   // Closed by default: on lg+ screens the sidebar is always visible regardless
@@ -114,7 +123,8 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   // "My Assignments" sidebar badge — total calls/tasks/appointments assigned
   // to this user that are still pending. Polled on an interval rather than
   // just on mount, since assignments can arrive at any point in the session.
-  const canSeeOpsAssignments = hasPermission('operations.view') || hasPermission('operations.manage') || hasPermission('operations.assign_activities');
+  const canSeeOpsAssignments = (hasPermission('operations.view') || hasPermission('operations.manage') || hasPermission('operations.assign_activities'))
+    && billing?.features.operations !== false;
   useEffect(() => {
     if (!canSeeOpsAssignments) return;
     let cancelled = false;
@@ -326,6 +336,9 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
         { name: 'Email Templates', href: '/admin/email-templates', icon: Mail, permission: 'templates.manage' },
         { name: 'Automation Rules', href: '/admin/automation-rules', icon: Zap, permission: 'automation.manage' },
         { name: 'Company Settings', href: '/admin/company-settings', icon: Building, permission: 'settings.manage' },
+        ...(billing?.enabled && !billing.managed
+          ? [{ name: 'Billing', href: '/admin/billing', icon: CreditCard, permission: 'settings.manage' }]
+          : []),
         { name: 'Settings', href: '/admin/settings', icon: Settings, permission: 'settings.manage' },
       ]
     },
@@ -347,6 +360,7 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const filteredNavigation = allNavigationItems.filter(item => {
     if (item.ceoOnly && !isCeo(user)) return false;
     if (!canAccessAdminPath(user, item.href)) return false;
+    if (planHides(item.href)) return false;
 
     const itemPermissions = item.permissions || (item.permission ? [item.permission] : []);
     const shouldShow = itemPermissions.length === 0 ||
@@ -654,8 +668,11 @@ const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
         </header>
 
         {/* Page content */}
+        <BillingBanner billing={billing} />
         <main className="flex-1 min-h-0 overflow-auto p-6">
-          {children}
+          {planHides(pathname)
+            ? <PlanUpgradeNotice feature={featureForPagePath(pathname)!} canManage={Boolean(billing?.canManage)} />
+            : children}
         </main>
       </div>
 

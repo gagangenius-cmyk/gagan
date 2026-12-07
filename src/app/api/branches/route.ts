@@ -3,6 +3,7 @@ import { CrmBranch, CrmRegion, CrmEmployee } from '@/models'
 import { Op } from 'sequelize'
 import { requireAuth, isAuthError } from '@/lib/apiAuth'
 import { parseLimit } from '@/lib/pagination';
+import { assertBranchCapacity, planLimitResponse } from '@/lib/billing/entitlements';
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request, ['branches.manage'])
@@ -69,6 +70,7 @@ export async function POST(request: NextRequest) {
   if (isAuthError(auth)) return auth
   try {
     const data = await request.json()
+    if (Number(data.status || 1) === 1) await assertBranchCapacity(1)
 
     const branch = await CrmBranch.create({
       ...data,
@@ -88,6 +90,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(branchWithRelations, { status: 201 })
   } catch (error) {
+    const limited = planLimitResponse(error)
+    if (limited) return limited
     console.error('Error creating branch:', error)
     return NextResponse.json(
       { error: 'Internal server error' },

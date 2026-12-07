@@ -3,6 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { getModulePermissionsForRole } from '@/lib/modulePermissions';
+import { assertSeatCapacity, planLimitResponse, requestSeatSync } from '@/lib/billing/entitlements';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -60,10 +61,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'This user holds full admin access and cannot be restricted from here.' }, { status: 403 });
   }
 
+  if (action === 'restore') {
+    try {
+      await assertSeatCapacity([Number(employeeId)]);
+    } catch (error) {
+      const limited = planLimitResponse(error);
+      if (limited) return limited;
+      throw error;
+    }
+  }
   await sequelize.query(
     `UPDATE crm_employee SET status = :status WHERE id = :employeeId`,
     { replacements: { status: action === 'freeze' ? 0 : 1, employeeId } }
   );
+  requestSeatSync();
 
   await sequelize.query(
     `INSERT INTO crm_employee_access_log (employee_id, action, reason, actor_id) VALUES (:employeeId, :logAction, :reason, :actorId)`,

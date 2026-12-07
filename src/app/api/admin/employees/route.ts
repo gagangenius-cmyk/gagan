@@ -6,6 +6,7 @@ import { verifyToken } from '@/lib/auth';
 import { isCeo } from '@/lib/roleChecks';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { safeErrorMessage } from '@/lib/apiError';
+import { planLimitResponse } from '@/lib/billing/entitlements';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -118,6 +119,8 @@ export async function POST(request: NextRequest) {
     const employee = await HRService.createEmployee(body);
     return NextResponse.json(employee, { status: 201 });
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     const message = safeErrorMessage(error, 'Failed to create employee');
     console.error('Error creating employee:', error);
     return NextResponse.json({ error: message }, { status: 500 });
@@ -137,6 +140,8 @@ export async function PUT(request: NextRequest) {
     if (!employee) return NextResponse.json({ error: 'Employee not found' }, { status: 404 });
     return NextResponse.json(employee);
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     const message = safeErrorMessage(error, 'Failed to update employee');
     console.error('Error updating employee:', error);
     return NextResponse.json({ error: message }, { status: 500 });

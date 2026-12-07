@@ -7,6 +7,7 @@
 //                  --admin-name "Jane Doe" --admin-username jane --admin-email jane@acme.test
 //                  [--country "United Arab Emirates"] [--branch "Head Office"] [--plan pro]
 //                  [--timezone Asia/Dubai] [--currency AED] [--legal-name "Acme Immigration LLC"]
+//                  [--trial-days 14]   (--plan starter|pro|enterprise; no --plan = operator-managed, no limits)
 //                  (admin password: TENANT_ADMIN_PASSWORD env var, never a flag,
 //                   so it stays out of shell history)
 //   tenant:adopt   --slug dm --name "DM Consultants" --db crm_gagan --host crm.example.com
@@ -14,6 +15,8 @@
 //                  (--legacy-dm: the original DM database - keeps its own agreement templates)
 //   tenant:migrate --slug acme | --all
 //   tenant:status  --slug acme --status suspended
+//   tenant:plan    --slug acme --plan enterprise|pro|starter|none
+//                  (plans sold by contract; Stripe-billed tenants change plan in the portal)
 
 import dotenv from 'dotenv';
 import { controlPool, getTenantBySlug, listTenants, recordControlAudit, type TenantStatus } from '../src/lib/tenancy/control.ts';
@@ -60,6 +63,7 @@ async function main() {
         branch: { name: flag('branch'), country: flag('country') },
         company: { legalName: flag('legal-name'), timezone: flag('timezone'), currency: flag('currency') },
         plan: flag('plan') || null,
+        trialDays: flag('trial-days') ? Number(flag('trial-days')) : undefined,
         actor,
         log,
       });
@@ -99,8 +103,19 @@ async function main() {
       log(`${tenant.slug}: ${tenant.status} -> ${status} (app caches refresh within a minute)`);
       break;
     }
+    case 'tenant:plan': {
+      const tenant = await getTenantBySlug(required('slug'));
+      if (!tenant) throw new Error('Unknown tenant');
+      const requested = required('plan');
+      const plan = requested === 'none' ? null : requested;
+      if (plan !== null && !['starter', 'pro', 'enterprise'].includes(plan)) throw new Error('--plan must be starter, pro, enterprise or none');
+      await controlPool().query('UPDATE tenants SET plan = ? WHERE id = ?', [plan, tenant.id]);
+      await recordControlAudit(tenant.id, actor, 'tenant.plan', { from: tenant.plan, to: plan });
+      log(`${tenant.slug}: plan ${tenant.plan ?? 'none'} -> ${plan ?? 'none'} (app caches refresh within a minute)`);
+      break;
+    }
     default:
-      log('Commands: control:migrate | tenant:list | tenant:create | tenant:adopt | tenant:migrate | tenant:status');
+      log('Commands: control:migrate | tenant:list | tenant:create | tenant:adopt | tenant:migrate | tenant:status | tenant:plan');
       process.exitCode = command ? 1 : 0;
   }
 }

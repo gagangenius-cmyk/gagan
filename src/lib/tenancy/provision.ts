@@ -195,6 +195,16 @@ export type ProvisionInput = {
   company?: { legalName?: string; timezone?: string; currency?: string };
   status?: TenantStatus;
   plan?: string | null;
+  /** Free trial length; the workspace turns read-only when it ends without a plan. */
+  trialDays?: number;
+  /** Default true. Self-serve signup sets false: the admin chose the password. */
+  adminMustChangePassword?: boolean;
+  /**
+   * On failure, drop the database this call created and remove the tenant
+   * (self-serve signup: nothing half-built is left behind). Operators keep
+   * the default, so a failed run can be inspected.
+   */
+  discardOnFailure?: boolean;
   actor?: string;
   log?: Logger;
 };
@@ -218,9 +228,11 @@ export async function provisionTenant(input: ProvisionInput): Promise<Tenant> {
   log(`Provisioning tenant #${tenantId} ${slug} -> ${dbName}`);
 
   const conn = await adminConnection();
+  let createdDatabase = false;
   try {
     // sql-safe: quoteIdent() only accepts names matching DB_NAME_PATTERN
     await conn.query(`CREATE DATABASE ${quoteIdent(dbName)} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+    createdDatabase = true;
     // sql-safe: quoteIdent() only accepts names matching DB_NAME_PATTERN
     await conn.query(`USE ${quoteIdent(dbName)}`);
     // The baseline keeps legacy zero-date defaults; relax sql_mode while loading it.
@@ -247,7 +259,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<Tenant> {
       username: input.admin.username,
       email: input.admin.email,
       password: await bcrypt.hash(input.admin.password, 12),
-      must_change_password: 1,
+      must_change_password: input.adminMustChangePassword === false ? 0 : 1,
       role: ceo.id,
       branch: branchId,
       region: regionId,
@@ -271,14 +283,29 @@ export async function provisionTenant(input: ProvisionInput): Promise<Tenant> {
     for (const [i, host] of hosts.entries()) {
       await pool.query('INSERT INTO tenant_domains (host, tenant_id, is_primary) VALUES (?, ?, ?)', [host, tenantId, i === 0 ? 1 : 0]);
     }
-    await pool.query('UPDATE tenants SET status = ? WHERE id = ?', [input.status || 'trialing', tenantId]);
+    const trialEndsAt = input.trialDays && input.trialDays > 0
+      ? new Date(Date.now() + input.trialDays * 24 * 60 * 60 * 1000)
+      : null;
+    await pool.query('UPDATE tenants SET status = ?, trial_ends_at = ? WHERE id = ?', [input.status || 'trialing', trialEndsAt, tenantId]);
     await recordControlAudit(tenantId, input.actor || 'system', 'tenant.provisioned', { hosts, dbName });
     invalidateTenantCache();
     log(`Tenant ${slug} ready at ${hosts.join(', ')}`);
   } catch (error) {
     await recordControlAudit(tenantId, input.actor || 'system', 'tenant.provision_failed', {
       error: error instanceof Error ? error.message : String(error),
+      discarded: Boolean(input.discardOnFailure),
     }).catch(() => {});
+    if (input.discardOnFailure) {
+      // Only what this call created: a database that already existed (the
+      // CREATE failed) is never dropped.
+      if (createdDatabase) {
+        // sql-safe: quoteIdent() only accepts names matching DB_NAME_PATTERN
+        await conn.query(`DROP DATABASE IF EXISTS ${quoteIdent(dbName)}`).catch((dropError) =>
+          console.error(`Could not drop ${dbName} after a failed signup:`, dropError));
+      }
+      await pool.query("DELETE FROM tenants WHERE id = ? AND status = 'provisioning'", [tenantId]).catch(() => {});
+      invalidateTenantCache();
+    }
     throw error;
   } finally {
     await conn.end();

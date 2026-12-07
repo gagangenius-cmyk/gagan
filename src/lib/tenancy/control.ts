@@ -16,6 +16,10 @@ export type Tenant = {
   dbName: string;
   status: TenantStatus;
   plan: string | null;
+  /** Billing state (see src/lib/billing/gate.ts); all null for unbilled tenants. */
+  trialEndsAt: string | null;
+  pastDueSince: string | null;
+  stripeStatus: string | null;
 };
 
 /** Tenants whose users may sign in and use the app. */
@@ -38,6 +42,8 @@ export function controlPool(): mysql.Pool {
     uri,
     connectionLimit: Number(process.env.CONTROL_DB_POOL_MAX) || 5,
     dateStrings: true,
+    // DATETIMEs here (trial ends, past due since) are written and read as UTC.
+    timezone: 'Z',
     enableKeepAlive: true,
   });
   return globalThis.__dmControlPool;
@@ -50,20 +56,37 @@ type TenantRow = {
   db_name: string;
   status: TenantStatus;
   plan: string | null;
+  trial_ends_at: string | null;
+  past_due_since: string | null;
+  stripe_status: string | null;
 };
 
 const toTenant = (row: TenantRow): Tenant => {
   if (!DB_NAME_PATTERN.test(row.db_name)) {
     throw new Error(`Tenant ${row.slug} has an invalid database name`);
   }
-  return { id: row.id, slug: row.slug, name: row.name, dbName: row.db_name, status: row.status, plan: row.plan };
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    dbName: row.db_name,
+    status: row.status,
+    plan: row.plan,
+    trialEndsAt: row.trial_ends_at,
+    pastDueSince: row.past_due_since,
+    stripeStatus: row.stripe_status,
+  };
 };
 
-const TENANT_COLUMNS = 't.id, t.slug, t.name, t.db_name, t.status, t.plan';
+const TENANT_COLUMNS = 't.id, t.slug, t.name, t.db_name, t.status, t.plan, t.trial_ends_at, t.past_due_since, s.stripe_status';
+const SUBSCRIPTION_JOIN = 'LEFT JOIN tenant_subscriptions s ON s.tenant_id = t.id';
 
 const hostCache = (globalThis.__dmTenantHostCache ??= new Map());
-const POSITIVE_TTL_MS = 60_000;
-const NEGATIVE_TTL_MS = 15_000;
+// TENANT_CACHE_TTL_MS: how long a host's tenant (status, plan, billing state)
+// is cached per process - also how long another replica takes to notice a
+// suspension or a payment.
+const POSITIVE_TTL_MS = Number(process.env.TENANT_CACHE_TTL_MS) || 60_000;
+const NEGATIVE_TTL_MS = Math.min(15_000, POSITIVE_TTL_MS);
 
 /**
  * The tenant a host belongs to, or null. Cached per process (60 s; unknown
@@ -78,7 +101,7 @@ export async function resolveTenantByHost(rawHost: string): Promise<Tenant | nul
   if (cached && cached.expires > Date.now()) return cached.tenant;
 
   const [rows] = await controlPool().query<(TenantRow & mysql.RowDataPacket)[]>(
-    `SELECT ${TENANT_COLUMNS} FROM tenant_domains d JOIN tenants t ON t.id = d.tenant_id WHERE d.host = ? LIMIT 1`,
+    `SELECT ${TENANT_COLUMNS} FROM tenant_domains d JOIN tenants t ON t.id = d.tenant_id ${SUBSCRIPTION_JOIN} WHERE d.host = ? LIMIT 1`,
     [host],
   );
   const tenant = rows[0] ? toTenant(rows[0]) : null;
@@ -90,9 +113,17 @@ export function invalidateTenantCache(): void {
   hostCache.clear();
 }
 
+export async function getTenantById(id: number): Promise<Tenant | null> {
+  const [rows] = await controlPool().query<(TenantRow & mysql.RowDataPacket)[]>(
+    `SELECT ${TENANT_COLUMNS} FROM tenants t ${SUBSCRIPTION_JOIN} WHERE t.id = ? LIMIT 1`,
+    [id],
+  );
+  return rows[0] ? toTenant(rows[0]) : null;
+}
+
 export async function getTenantBySlug(slug: string): Promise<Tenant | null> {
   const [rows] = await controlPool().query<(TenantRow & mysql.RowDataPacket)[]>(
-    `SELECT ${TENANT_COLUMNS} FROM tenants t WHERE t.slug = ? LIMIT 1`,
+    `SELECT ${TENANT_COLUMNS} FROM tenants t ${SUBSCRIPTION_JOIN} WHERE t.slug = ? LIMIT 1`,
     [slug],
   );
   return rows[0] ? toTenant(rows[0]) : null;
@@ -101,7 +132,7 @@ export async function getTenantBySlug(slug: string): Promise<Tenant | null> {
 export async function listTenants(statuses?: TenantStatus[]): Promise<Tenant[]> {
   const where = statuses?.length ? 'WHERE t.status IN (?)' : '';
   const [rows] = await controlPool().query<(TenantRow & mysql.RowDataPacket)[]>(
-    `SELECT ${TENANT_COLUMNS} FROM tenants t ${where} ORDER BY t.id`,
+    `SELECT ${TENANT_COLUMNS} FROM tenants t ${SUBSCRIPTION_JOIN} ${where} ORDER BY t.id`,
     statuses?.length ? [statuses] : [],
   );
   return rows.map(toTenant);

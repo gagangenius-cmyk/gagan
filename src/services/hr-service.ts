@@ -8,6 +8,7 @@ import { resolveEmployeeTimezone, formatInTimezone } from '@/lib/branchTimezone'
 import { hashPassword } from '@/lib/auth';
 import { sendEmail } from '@/lib/mailer';
 import { runOnce } from '@/lib/runOnce';
+import { assertSeatCapacity, requestSeatSync } from '@/lib/billing/entitlements';
 
 type WorkforceRow = {
   totalEmployees: number;
@@ -3234,6 +3235,8 @@ export class HRService {
       : input;
     const payload = this.employeePayload(hashedInput, 1);
     if (!payload.name) throw new Error('Employee name is required');
+    // Every active employee takes a seat of the workspace's plan.
+    if (Number(payload.status) === 1) await assertSeatCapacity(1);
 
     // Duplicate-submission guard: crm_employee has no creation-timestamp
     // column to check a "just now" window against, and no unique constraint
@@ -3273,6 +3276,7 @@ export class HRService {
     );
 
     const employeeId = Number(insertId);
+    requestSeatSync();
     return this.getEmployeeById(employeeId);
   }
 
@@ -3282,6 +3286,7 @@ export class HRService {
       ? { ...input, password: await hashPassword(input.password), must_change_password: input.must_change_password ?? 1 }
       : input;
     const payload = this.employeePayload(hashedInput, employeeStatus(input.status, 1), true);
+    if (Number(payload.status) === 1) await assertSeatCapacity([input.id]);
 
     await sequelize.query(
       `
@@ -3333,6 +3338,7 @@ export class HRService {
     );
 
     await this.syncEmployeeGovernmentSummary(input.id);
+    requestSeatSync();
     return this.getEmployeeById(input.id);
   }
 
@@ -3388,6 +3394,7 @@ export class HRService {
       `,
       { replacements: { id } }
     );
+    requestSeatSync();
     return { id, status: 0 };
   }
 

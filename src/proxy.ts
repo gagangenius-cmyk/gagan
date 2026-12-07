@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hostFromHeaders, isMultiTenant } from '@/lib/tenancy/host';
 import { resolveTenantByHost, SERVABLE_STATUSES } from '@/lib/tenancy/control';
+import { billingGate } from '@/lib/billing/gate';
 
 // Next.js 16 request proxy (formerly middleware). Runs before every /api route.
 //
@@ -18,6 +19,9 @@ import { resolveTenantByHost, SERVABLE_STATUSES } from '@/lib/tenancy/control';
 //    name this host as its audience. One that was minted on another tenant's
 //    host is removed before the route sees it, so the request simply counts
 //    as signed out there. requireAuth() checks the audience again.
+//  - billing: API routes of a module the plan does not include answer 402,
+//    and a workspace whose trial ended or whose payment is overdue turns
+//    read-only (src/lib/billing/gate.ts).
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -35,10 +39,13 @@ const CROSS_ORIGIN_ALLOWED = [
   '/api/csp-report',
   '/api/client-error-report',
   '/api/v1/',
+  '/api/stripe/webhook',
 ];
 
-// Reachable on any host in multi-tenant mode (uptime probes use the bare IP).
-const TENANTLESS_PATHS = new Set(['/api/health']);
+// Reachable on any host in multi-tenant mode: uptime probes (bare IP), Stripe
+// (platform host; the event names the tenant) and self-serve signup (platform
+// host; creates the tenant). Each checks its own host rules.
+const TENANTLESS_PATHS = new Set(['/api/health', '/api/stripe/webhook', '/api/signup']);
 
 // Cookies that hold JWTs; refresh-token is opaque and lives in the tenant DB.
 const JWT_COOKIES = ['auth-token', 'client-auth-token', 'mfa-pending-token'];
@@ -144,6 +151,13 @@ export async function proxy(request: NextRequest) {
     }
     if (!SERVABLE_STATUSES.has(tenant.status)) {
       return NextResponse.json({ error: 'This workspace is not available. Contact your administrator.' }, { status: 403 });
+    }
+    const gate = billingGate(tenant, request.method, pathname);
+    if (!gate.allowed) {
+      return NextResponse.json(
+        { error: gate.message, code: gate.code, ...(gate.code === 'plan_upgrade_required' ? { feature: gate.feature } : { lock: gate.lock }) },
+        { status: gate.status },
+      );
     }
     const headers = withoutForeignTokens(request, host);
     if (headers) return NextResponse.next({ request: { headers } });

@@ -3,6 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
+import { assertSeatCapacity, planLimitResponse, requestSeatSync } from '@/lib/billing/entitlements';
 
 // Deliberately bypasses HRService.updateEmployee() for activate/deactivate: that
 // method does a full-column rewrite (every omitted field defaults to null), so
@@ -25,10 +26,12 @@ export async function PATCH(request: NextRequest) {
 
     if (action === 'activate' || action === 'deactivate') {
       const status = action === 'activate' ? 1 : 0;
+      if (status === 1) await assertSeatCapacity(numericIds);
       await sequelize.query(
         'UPDATE crm_employee SET status = :status WHERE id IN (:ids)',
         { replacements: { status, ids: numericIds }, type: QueryTypes.UPDATE }
       );
+      requestSeatSync();
       return NextResponse.json({ success: true, updated: numericIds.length });
     }
 
@@ -41,6 +44,8 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ error: 'action must be activate, deactivate, or delete' }, { status: 400 });
   } catch (error) {
+    const limited = planLimitResponse(error);
+    if (limited) return limited;
     const message = error instanceof Error ? error.message : String(error);
     console.error('Bulk employee action error:', message);
     return NextResponse.json({ error: 'Failed to perform bulk action', details: message }, { status: 500 });

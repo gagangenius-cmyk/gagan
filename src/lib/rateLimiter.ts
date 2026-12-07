@@ -13,7 +13,9 @@ const KEY_PREFIX = 'rl:';
 
 // Multi-tenant mode: buckets are per tenant ("t-acme:<ip>:<email>"), so the
 // same username on two workspaces never shares (or locks out) a counter.
-const scopedKey = async (key: string) => `${await tenantKeyPrefix()}${key}`;
+// Keys starting "platform:" (self-serve signup, on no tenant's host) are
+// shared across the whole platform.
+const scopedKey = async (key: string) => (key.startsWith('platform:') ? key : `${await tenantKeyPrefix()}${key}`);
 
 type LimitOptions = { windowMs?: number; maxAttempts?: number };
 type LimitResult = { allowed: boolean; retryAfterSeconds: number };

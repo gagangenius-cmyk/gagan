@@ -7,6 +7,8 @@ const isProd = process.env.NODE_ENV === "production";
 // - Vercel Blob: direct client uploads and serving uploaded files/images
 const PUSHER = "https://*.pusher.com wss://*.pusher.com";
 const BLOB = "https://*.vercel-storage.com https://vercel.com";
+// - Cloudflare Turnstile: the bot check on the self-serve signup form
+const TURNSTILE = "https://challenges.cloudflare.com";
 
 // Enforced baseline CSP. It shuts the high-impact doors (plugins, <base>
 // hijacking, clickjacking, posting forms to foreign origins, loading scripts
@@ -17,12 +19,12 @@ const BLOB = "https://*.vercel-storage.com https://vercel.com";
 // until the strict policy below is clean enough to enforce.
 const enforcedCsp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
+  `script-src 'self' 'unsafe-inline' ${TURNSTILE}${isProd ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   `connect-src 'self' ${PUSHER} ${BLOB}${isProd ? "" : " ws: http://localhost:*"}`,
-  `frame-src 'self' blob: ${BLOB}`,
+  `frame-src 'self' blob: ${BLOB} ${TURNSTILE}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -36,7 +38,8 @@ const enforcedCsp = [
 // switching this to enforcement (Phase 1 follow-up).
 const reportOnlyCsp = [
   "default-src 'self'",
-  "script-src 'self'",
+  `script-src 'self' ${TURNSTILE}`,
+  `frame-src 'self' blob: ${BLOB} ${TURNSTILE}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",

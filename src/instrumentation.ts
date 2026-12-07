@@ -22,6 +22,10 @@ export async function register() {
 
     const { startAutomationRulesCron } = await import('@/lib/automation-rules-cron');
     await startAutomationRulesCron();
+
+    // Multi-tenant only: nightly usage snapshot and seat reconciliation.
+    const { startBillingUsageCron } = await import('@/lib/billing/usage-cron');
+    await startBillingUsageCron();
   }
 }
 

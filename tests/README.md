@@ -69,3 +69,23 @@ Use `tests/integration/helpers.ts`:
 Tests in one file run in order and may build on each other. Files run one
 after another. Keep tests re-runnable with `--no-prepare`: use `uniqueTag()`
 in names, and undo settings changes in `afterAll`.
+
+The security route sweep in `security.test.ts` (every API route against
+forged, foreign and expired tokens) runs only against a production build
+(`--build` or `--server=start`); the dev server compiles routes on demand
+and is too slow for it.
+
+## Browser tests (`tests/e2e`)
+
+Playwright, in the same environment as the integration tests:
+
+    npm run test:e2e                     # dev server
+    npm run test:e2e -- --build          # production build (as CI)
+    npm run test:e2e -- --server=start   # reuse the last production build
+    npm run test:e2e -- -- --headed      # arguments after -- go to Playwright
+
+They sign in through the real form, fail on page errors and on any
+violation of the enforced Content-Security-Policy, and check that a lead
+named with an XSS payload is shown as text. Locally they drive your
+installed Google Chrome; CI installs Playwright's Chromium. Failure
+screenshots and traces are in `.next-test/playwright-results`.

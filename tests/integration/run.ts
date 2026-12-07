@@ -6,8 +6,10 @@
 //                                                       --server=start (after a build
 //                                                         with NEXT_DIST_DIR=.next-test)
 //                                                       --server=none (already running)
-//   3. runs vitest --project integration, then stops the server.
-// Extra arguments after -- go to vitest, e.g.  npm run test:integration -- -- privacy
+//   3. runs vitest --project integration (or, with --e2e, the Playwright
+//      browser tests in tests/e2e), then stops the server.
+// Extra arguments after -- go to vitest / Playwright, e.g.
+//   npm run test:integration -- -- privacy
 //
 // Your own dev server (port 3000, .next) keeps running: the test server uses
 // .next-test and its own databases.
@@ -28,6 +30,7 @@ const vitestArgs = split === -1 ? [] : args.slice(split + 1);
 const build = own.includes('--build');
 const mode = (build ? 'start' : own.find((a) => a.startsWith('--server='))?.split('=')[1] ?? 'dev') as 'dev' | 'start' | 'none';
 const shouldPrepare = !own.includes('--no-prepare');
+const e2e = own.includes('--e2e');
 const LOG = path.join(ROOT, DIST_DIR, 'server.log');
 
 function healthy(): Promise<boolean> {
@@ -84,10 +87,13 @@ async function main(): Promise<number> {
   }
   try {
     await waitForServer(server, mode === 'dev' ? 240 : 90);
-    const vitest = spawnSync(process.execPath, [path.join(ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'run', '--project', 'integration', ...vitestArgs], {
+    const runner = e2e
+      ? [path.join(ROOT, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', ...vitestArgs]
+      : [path.join(ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'run', '--project', 'integration', ...vitestArgs];
+    const result = spawnSync(process.execPath, runner, {
       cwd: ROOT, env: { ...process.env, TEST_SERVER_MODE: mode }, stdio: 'inherit',
     });
-    return vitest.status ?? 1;
+    return result.status ?? 1;
   } finally {
     stop(server);
   }

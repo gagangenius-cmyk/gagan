@@ -3,6 +3,11 @@
 import { useEffect } from 'react';
 import { z } from 'zod';
 
+// Our CSP has no 'unsafe-eval', so zod's compiled validators can never run in
+// the browser. Without this, zod probes with Function("") and every page that
+// validates a form logs a CSP violation.
+z.config({ jitless: true });
+
 type FieldElement = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 const ERROR_CLASS = 'dm-form-error-message';

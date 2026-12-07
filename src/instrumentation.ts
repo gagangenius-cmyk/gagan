@@ -40,8 +40,9 @@ export async function register() {
 // comment for why route-by-route adoption still matters for the rest).
 export async function onRequestError(
   error: unknown,
-  request: { path: string; method: string },
+  request: { path: string; method: string; headers?: Record<string, string | string[] | undefined> },
 ) {
   const { captureError } = await import('@/lib/errorTracking');
-  captureError(error, { route: `${request.method} ${request.path}` });
+  const host = request.headers?.host;
+  captureError(error, { route: `${request.method} ${request.path}`, tenant: Array.isArray(host) ? host[0] : host ?? null });
 }

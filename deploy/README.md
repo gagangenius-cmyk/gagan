@@ -70,7 +70,20 @@ and test a restore every quarter:
 gunzip -c <dump>.sql.gz | docker compose ... exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" restore_test'
 ```
 
-## 6. Health
+## 6. Health and monitoring
 
-`GET /api/health` returns 200 when the app and database are up (503 otherwise); the
-image's Docker `HEALTHCHECK` and any uptime monitor should use it.
+- **Uptime:** point an external monitor (Better Stack, UptimeRobot, Healthchecks.io...)
+  at `https://<any app host>/api/health` every minute. It returns 200 when the app, the
+  database (and, multi-tenant, the control plane) and Redis are reachable, 503 otherwise.
+  Alert on two consecutive failures. The image's Docker `HEALTHCHECK` uses it too.
+- **Details:** `/api/health?verbose=true` with header `x-health-token: $HEALTHCHECK_TOKEN`
+  adds latencies, the error text and `APP_VERSION`. Without the token the details are
+  hidden in production.
+- **Errors:** set `SENTRY_DSN`. Every unhandled server error (and the routes that report
+  their own) is sent with the route, the workspace, `SENTRY_ENVIRONMENT` and `APP_VERSION`;
+  emails and long numbers (phones, passport / Emirates ID numbers) are masked first.
+  Set an alert in Sentry for new issues and for a spike in events.
+- **Backups:** see section 5 - the backup container pings `BACKUP_HEARTBEAT_URL` after
+  each successful run; have the monitor alert when the ping is missing.
+- **Security log:** each workspace's admins see sign-ins, failures, permission changes
+  and exports under Configuration > Security Log.

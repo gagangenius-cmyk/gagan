@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { AlertTriangle, Clock, Lock } from 'lucide-react';
 import { LOCK_MESSAGES } from '@/lib/billing/gate';
 import { FEATURES, type Feature } from '@/lib/billing/plans';
-import { daysUntil, type BillingState } from './useBilling';
+import { daysUntil, formatDate, type BillingState } from './useBilling';
 
-/** Banner across the top of every admin page: trial ending, payment overdue, read-only. */
+/** Banner across the top of every admin page: renewal due, paid period ended, read-only. */
 export function BillingBanner({ billing }: { billing: BillingState | null }) {
   if (!billing?.enabled || billing.managed) return null;
   const billingLink = billing.canManage ? (
@@ -23,27 +23,39 @@ export function BillingBanner({ billing }: { billing: BillingState | null }) {
       </div>
     );
   }
-  const status = billing.subscription?.stripe_status;
-  if (status === 'past_due' || status === 'unpaid') {
-    return (
-      <div role="status" className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-6 py-2.5 text-sm text-amber-900">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <p>The last payment for this workspace failed. Update the payment method within 7 days to avoid interruption. {billingLink}</p>
-      </div>
-    );
-  }
-  if (!billing.subscription) {
-    const days = daysUntil(billing.trialEndsAt);
-    if (days !== null && days <= 7) {
+  const renewSoon = (days: number) => (days <= 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`);
+  if (billing.paidUntil) {
+    const days = daysUntil(billing.paidUntil);
+    if (days !== null && days < 0) {
+      const left = billing.graceDays + days;
       return (
-        <div role="status" className="flex items-start gap-2 border-b border-blue-200 bg-blue-50 px-6 py-2.5 text-sm text-blue-900">
-          <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <div role="status" className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-6 py-2.5 text-sm text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <p>
-            Your free trial ends {days <= 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}. Choose a plan to keep working without interruption. {billingLink}
+            The paid period of this workspace has ended. Renew {left <= 0 ? 'today' : `within ${left} day${left === 1 ? '' : 's'}`} to keep
+            working - after that the workspace becomes read-only. {billingLink}
           </p>
         </div>
       );
     }
+    if (days !== null && days <= 14 && billing.canManage && !billing.openPayment) {
+      return (
+        <div role="status" className="flex items-start gap-2 border-b border-blue-200 bg-blue-50 px-6 py-2.5 text-sm text-blue-900">
+          <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <p>Your subscription is paid until {formatDate(billing.paidUntil)} (ends {renewSoon(days)}). Renew now so there is no interruption. {billingLink}</p>
+        </div>
+      );
+    }
+    return null;
+  }
+  const days = daysUntil(billing.trialEndsAt);
+  if (days !== null && days <= 7) {
+    return (
+      <div role="status" className="flex items-start gap-2 border-b border-blue-200 bg-blue-50 px-6 py-2.5 text-sm text-blue-900">
+        <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <p>Your trial ends {renewSoon(days)}. Choose a plan and pay to keep working without interruption. {billingLink}</p>
+      </div>
+    );
   }
   return null;
 }

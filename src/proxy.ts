@@ -20,8 +20,8 @@ import { billingGate } from '@/lib/billing/gate';
 //    host is removed before the route sees it, so the request simply counts
 //    as signed out there. requireAuth() checks the audience again.
 //  - billing: API routes of a module the plan does not include answer 402,
-//    and a workspace whose trial ended or whose payment is overdue turns
-//    read-only (src/lib/billing/gate.ts).
+//    and a workspace whose paid period (plus grace) ended turns read-only
+//    (src/lib/billing/gate.ts).
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -39,13 +39,16 @@ const CROSS_ORIGIN_ALLOWED = [
   '/api/csp-report',
   '/api/client-error-report',
   '/api/v1/',
-  '/api/stripe/webhook',
 ];
 
-// Reachable on any host in multi-tenant mode: uptime probes (bare IP), Stripe
-// (platform host; the event names the tenant) and self-serve signup (platform
-// host; creates the tenant). Each checks its own host rules.
-const TENANTLESS_PATHS = new Set(['/api/health', '/api/stripe/webhook', '/api/signup']);
+// Reachable on any host in multi-tenant mode: uptime probes (bare IP), and the
+// platform's own endpoints - self-serve signup and the platform console -
+// which belong to no tenant and check their own hosts.
+const TENANTLESS_PATHS = new Set(['/api/health']);
+const TENANTLESS_PREFIXES = ['/api/signup', '/api/platform'];
+const isTenantless = (pathname: string) =>
+  TENANTLESS_PATHS.has(pathname)
+  || TENANTLESS_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 
 // Cookies that hold JWTs; refresh-token is opaque and lives in the tenant DB.
 const JWT_COOKIES = ['auth-token', 'client-auth-token', 'mfa-pending-token'];
@@ -137,7 +140,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  if (isMultiTenant() && !TENANTLESS_PATHS.has(pathname)) {
+  if (isMultiTenant() && !isTenantless(pathname)) {
     const host = hostFromHeaders(request.headers);
     let tenant;
     try {

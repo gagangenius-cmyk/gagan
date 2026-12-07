@@ -3,7 +3,7 @@ import { CrmEmployee, CrmRole, CrmBranch, CrmRegion } from '@/models'
 import { Op } from 'sequelize'
 import { requireAuth, isAuthError } from '@/lib/apiAuth'
 import { parseLimit } from '@/lib/pagination';
-import { assertSeatCapacity, planLimitResponse, requestSeatSync } from '@/lib/billing/entitlements';
+import { assertSeatCapacity, planLimitResponse } from '@/lib/billing/entitlements';
 
 export async function GET(request: NextRequest) {
   // Read-only listing also accepts counselors.manage - Branch Manager holds
@@ -107,7 +107,6 @@ export async function POST(request: NextRequest) {
       ]
     });
 
-    requestSeatSync()
     return NextResponse.json(employeeWithRelations, { status: 201 })
   } catch (error) {
     const limited = planLimitResponse(error)

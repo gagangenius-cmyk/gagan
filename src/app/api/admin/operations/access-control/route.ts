@@ -3,7 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { getModulePermissionsForRole } from '@/lib/modulePermissions';
-import { assertSeatCapacity, planLimitResponse, requestSeatSync } from '@/lib/billing/entitlements';
+import { assertSeatCapacity, planLimitResponse } from '@/lib/billing/entitlements';
 
 let dbReady = false;
 const ensureDB = async () => { if (!dbReady) { await connectDB(); dbReady = true; } };
@@ -74,7 +74,6 @@ export async function POST(request: NextRequest) {
     `UPDATE crm_employee SET status = :status WHERE id = :employeeId`,
     { replacements: { status: action === 'freeze' ? 0 : 1, employeeId } }
   );
-  requestSeatSync();
 
   await sequelize.query(
     `INSERT INTO crm_employee_access_log (employee_id, action, reason, actor_id) VALUES (:employeeId, :logAction, :reason, :actorId)`,

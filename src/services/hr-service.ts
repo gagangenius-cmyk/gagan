@@ -8,7 +8,7 @@ import { resolveEmployeeTimezone, formatInTimezone } from '@/lib/branchTimezone'
 import { hashPassword } from '@/lib/auth';
 import { sendEmail } from '@/lib/mailer';
 import { runOnce } from '@/lib/runOnce';
-import { assertSeatCapacity, requestSeatSync } from '@/lib/billing/entitlements';
+import { assertSeatCapacity } from '@/lib/billing/entitlements';
 
 type WorkforceRow = {
   totalEmployees: number;
@@ -3276,7 +3276,6 @@ export class HRService {
     );
 
     const employeeId = Number(insertId);
-    requestSeatSync();
     return this.getEmployeeById(employeeId);
   }
 
@@ -3338,7 +3337,6 @@ export class HRService {
     );
 
     await this.syncEmployeeGovernmentSummary(input.id);
-    requestSeatSync();
     return this.getEmployeeById(input.id);
   }
 
@@ -3394,7 +3392,6 @@ export class HRService {
       `,
       { replacements: { id } }
     );
-    requestSeatSync();
     return { id, status: 0 };
   }
 

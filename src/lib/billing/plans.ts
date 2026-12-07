@@ -1,12 +1,15 @@
 // Subscription plans and what each one unlocks. Pure data - imported by the
-// request proxy, server code and the browser alike; prices live in Stripe
-// (see stripe.ts for the env vars that name them).
+// request proxy, server code and the browser alike. Prices are set by the
+// platform operator in the platform console (platform_settings).
 //
 // A tenant with no plan (plan NULL in the control plane) is operator-managed
 // - the original DM workspace, or a company set up by hand - and has every
 // feature with no limits.
 
 export const PLAN_CODES = ['starter', 'pro', 'enterprise'] as const;
+
+export type BillingInterval = 'month' | 'year';
+export const BILLING_INTERVALS: readonly BillingInterval[] = ['month', 'year'];
 export type PlanCode = (typeof PLAN_CODES)[number];
 
 export const FEATURES = {
@@ -30,8 +33,6 @@ export type PlanDefinition = {
   maxSeats: number | null;
   /** Most active branches; null = no cap. */
   maxBranches: number | null;
-  /** Bought through self-serve checkout (otherwise "contact us"). */
-  selfServe: boolean;
 };
 
 export const PLANS: Record<PlanCode, PlanDefinition> = {
@@ -43,7 +44,6 @@ export const PLANS: Record<PlanCode, PlanDefinition> = {
     includedSeats: 3,
     maxSeats: 10,
     maxBranches: 1,
-    selfServe: true,
   },
   pro: {
     code: 'pro',
@@ -53,7 +53,6 @@ export const PLANS: Record<PlanCode, PlanDefinition> = {
     includedSeats: 10,
     maxSeats: 50,
     maxBranches: 5,
-    selfServe: true,
   },
   enterprise: {
     code: 'enterprise',
@@ -63,7 +62,6 @@ export const PLANS: Record<PlanCode, PlanDefinition> = {
     includedSeats: 25,
     maxSeats: null,
     maxBranches: null,
-    selfServe: false,
   },
 };
 

@@ -16,9 +16,15 @@
 //   tenant:migrate --slug acme | --all
 //   tenant:status  --slug acme --status suspended
 //   tenant:plan    --slug acme --plan enterprise|pro|starter|none
-//                  (plans sold by contract; Stripe-billed tenants change plan in the portal)
+//                  (normally set by confirming a payment in the platform console)
+//   platform:admin-create --username ops --name "Ops Team" [--email ops@example.com]
+//                  (password: PLATFORM_ADMIN_PASSWORD env var, never a flag; the
+//                   authenticator is set up at the first sign-in on /platform)
+//   platform:admin-reset-mfa --username ops   (lost phone: set up again at next sign-in)
+//   platform:admin-disable   --username ops
 
 import dotenv from 'dotenv';
+import bcrypt from 'bcryptjs';
 import { controlPool, getTenantBySlug, listTenants, recordControlAudit, type TenantStatus } from '../src/lib/tenancy/control.ts';
 import { adoptExistingTenant, migrateControlPlane, migrateTenant, provisionTenant } from '../src/lib/tenancy/provision.ts';
 
@@ -114,8 +120,39 @@ async function main() {
       log(`${tenant.slug}: plan ${tenant.plan ?? 'none'} -> ${plan ?? 'none'} (app caches refresh within a minute)`);
       break;
     }
+    case 'platform:admin-create': {
+      const username = required('username');
+      if (!/^[a-zA-Z0-9._-]{3,60}$/.test(username)) throw new Error('--username: 3-60 letters, digits, dots, dashes or underscores');
+      const password = process.env.PLATFORM_ADMIN_PASSWORD || '';
+      if (password.length < 14 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
+        throw new Error('Set PLATFORM_ADMIN_PASSWORD (14+ characters, upper and lower case and a number) in the environment');
+      }
+      await controlPool().query(
+        'INSERT INTO platform_admins (username, name, email, password_hash) VALUES (?, ?, ?, ?)',
+        [username, required('name'), flag('email') ?? null, await bcrypt.hash(password, 12)],
+      );
+      await recordControlAudit(null, actor, 'platform.admin_created', { username });
+      log(`Platform admin ${username} created. Sign in on a PLATFORM_ADMIN_HOSTS host at /platform to set up the authenticator.`);
+      break;
+    }
+    case 'platform:admin-reset-mfa':
+    case 'platform:admin-disable': {
+      const username = required('username');
+      const disable = command === 'platform:admin-disable';
+      const [result] = await controlPool().query<import('mysql2').ResultSetHeader>(
+        disable
+          ? 'UPDATE platform_admins SET status = 0 WHERE username = ?'
+          : 'UPDATE platform_admins SET mfa_enabled = 0, mfa_secret_encrypted = NULL WHERE username = ?',
+        [username],
+      );
+      if (!result.affectedRows) throw new Error('Unknown platform admin');
+      await recordControlAudit(null, actor, disable ? 'platform.admin_disabled' : 'platform.admin_mfa_reset', { username });
+      log(disable ? `${username} can no longer sign in.` : `${username} sets up a new authenticator at the next sign-in.`);
+      break;
+    }
     default:
-      log('Commands: control:migrate | tenant:list | tenant:create | tenant:adopt | tenant:migrate | tenant:status | tenant:plan');
+      log('Commands: control:migrate | tenant:list | tenant:create | tenant:adopt | tenant:migrate | tenant:status | tenant:plan'
+        + ' | platform:admin-create | platform:admin-reset-mfa | platform:admin-disable');
       process.exitCode = command ? 1 : 0;
   }
 }

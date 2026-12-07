@@ -1,12 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Building2, CheckCircle2, Loader2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Building2, Check, Loader2 } from 'lucide-react';
+import { FEATURES, type BillingInterval, type PlanDefinition } from '@/lib/billing/plans';
+import { formatMoney } from '@/components/billing/useBilling';
 
+type SignupPlan = PlanDefinition & { prices: Record<BillingInterval, number | null> };
 type SignupConfig = {
   rootDomain: string;
   countries: string[];
-  trial: { days: number; plan: string; seats: number };
+  open: boolean;
+  currency: string;
+  seatPrice: Record<BillingInterval, number | null>;
+  plans: SignupPlan[];
   turnstileSiteKey: string | null;
 };
 
@@ -18,6 +25,9 @@ type Form = {
   adminUsername: string;
   password: string;
   country: string;
+  plan: string;
+  interval: BillingInterval;
+  seats: number;
 };
 
 declare global {
@@ -35,15 +45,17 @@ const slugFrom = (name: string) =>
   name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^[^a-z]+/, '').slice(0, 30);
 
 export default function SignupPage() {
+  const router = useRouter();
   const [config, setConfig] = useState<SignupConfig | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const [form, setForm] = useState<Form>({ companyName: '', slug: '', adminName: '', adminEmail: '', adminUsername: '', password: '', country: '' });
+  const [form, setForm] = useState<Form>({
+    companyName: '', slug: '', adminName: '', adminEmail: '', adminUsername: '', password: '', country: '', plan: '', interval: 'month', seats: 0,
+  });
   const [slugTouched, setSlugTouched] = useState(false);
   const [slugState, setSlugState] = useState<{ available: boolean; reason?: string } | null>(null);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [loginUrl, setLoginUrl] = useState('');
   const turnstileRef = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
 
@@ -53,7 +65,14 @@ export default function SignupPage() {
         if (!response.ok) throw new Error();
         const data = (await response.json()) as SignupConfig;
         setConfig(data);
-        setForm((current) => ({ ...current, country: data.countries[0] || '' }));
+        const first = data.plans.find((plan) => plan.prices.month !== null || plan.prices.year !== null) ?? data.plans[0];
+        setForm((current) => ({
+          ...current,
+          country: data.countries[0] || '',
+          plan: first?.code ?? '',
+          interval: first && first.prices.month === null ? 'year' : 'month',
+          seats: first?.includedSeats ?? 1,
+        }));
       })
       .catch(() => setUnavailable(true));
   }, []);
@@ -99,7 +118,27 @@ export default function SignupPage() {
     };
   }, [form.slug]);
 
-  const update = (key: keyof Form, value: string) => {
+  const plan = config?.plans.find((entry) => entry.code === form.plan) ?? null;
+  const total = useMemo(() => {
+    if (!plan || !config) return null;
+    const base = plan.prices[form.interval];
+    const extra = Math.max(0, form.seats - plan.includedSeats);
+    const seatPrice = config.seatPrice[form.interval];
+    if (base === null || (extra > 0 && seatPrice === null)) return null;
+    return base + extra * (seatPrice ?? 0);
+  }, [plan, config, form.interval, form.seats]);
+
+  const choosePlan = (code: string) => {
+    const chosen = config?.plans.find((entry) => entry.code === code);
+    if (!chosen) return;
+    setForm((current) => {
+      let seats = Math.max(current.seats, chosen.includedSeats);
+      if (chosen.maxSeats !== null) seats = Math.min(seats, chosen.maxSeats);
+      return { ...current, plan: code, seats };
+    });
+  };
+
+  const update = (key: Exclude<keyof Form, 'seats' | 'interval'>, value: string) => {
     setForm((current) => {
       const next = { ...current, [key]: value };
       if (key === 'companyName' && !slugTouched) next.slug = slugFrom(value);
@@ -122,10 +161,16 @@ export default function SignupPage() {
         body: JSON.stringify({ ...form, turnstileToken: turnstileToken || undefined }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || 'Your workspace could not be created');
-      setLoginUrl(result.loginUrl);
+      if (!response.ok) throw new Error(result.error || 'Your sign-up could not be saved');
+      // The token stays in the fragment: never sent to a server, never logged.
+      try {
+        window.localStorage.setItem('signup-token', result.token);
+      } catch {
+        // private mode - the link still works
+      }
+      router.push(`/signup/status#${result.token}`);
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Your workspace could not be created');
+      setError(submitError instanceof Error ? submitError.message : 'Your sign-up could not be saved');
       if (widgetId.current) window.turnstile?.reset(widgetId.current);
       setTurnstileToken('');
     } finally {
@@ -141,33 +186,98 @@ export default function SignupPage() {
     );
   }
 
-  if (loginUrl) {
+  if (config && !config.open) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-        <div className="max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <CheckCircle2 className="mx-auto h-10 w-10 text-green-600" aria-hidden />
-          <h1 className="mt-3 text-xl font-semibold text-slate-900">Your workspace is ready</h1>
-          <p className="mt-2 text-sm text-slate-600">Sign in with the username and password you just chose.</p>
-          <a href={loginUrl} className="mt-6 inline-block rounded-md bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
-            Go to {new URL(loginUrl).host}
-          </a>
-        </div>
+        <p className="text-slate-600">Sign-up opens soon. Please contact us to get started.</p>
       </main>
     );
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-      <form onSubmit={submit} className="w-full max-w-lg space-y-5 rounded-xl border border-slate-200 bg-white p-8 shadow-sm" noValidate>
+      <form onSubmit={submit} className="w-full max-w-3xl space-y-5 rounded-xl border border-slate-200 bg-white p-8 shadow-sm" noValidate>
         <div>
           <Building2 className="h-8 w-8 text-blue-600" aria-hidden />
-          <h1 className="mt-2 text-2xl font-bold text-slate-900">Start your free trial</h1>
-          {config ? (
-            <p className="mt-1 text-sm text-slate-600">
-              {config.trial.days} days of the {config.trial.plan} plan for up to {config.trial.seats} users. No card needed.
-            </p>
-          ) : null}
+          <h1 className="mt-2 text-2xl font-bold text-slate-900">Create your workspace</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Choose a plan and register. You will get payment details and a reference; your workspace is activated as soon as
+            we confirm your payment.
+          </p>
         </div>
+
+        {config ? (
+          <fieldset className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <legend className="text-sm font-medium text-slate-700">Plan</legend>
+              <div className="inline-flex rounded-lg border border-slate-200 p-0.5 text-sm" role="group" aria-label="Billing period">
+                {(['month', 'year'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={form.interval === value}
+                    onClick={() => setForm((current) => ({ ...current, interval: value }))}
+                    className={`rounded-md px-3 py-1 ${form.interval === value ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+                  >
+                    {value === 'month' ? 'Monthly' : 'Yearly'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid gap-3 md:grid-cols-3">
+              {config.plans.map((entry) => {
+                const price = entry.prices[form.interval];
+                const selected = entry.code === form.plan;
+                return (
+                  <button
+                    key={entry.code}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => choosePlan(entry.code)}
+                    className={`rounded-lg border p-4 text-left text-sm ${selected ? 'border-blue-600 ring-2 ring-blue-600/30' : 'border-slate-200 hover:border-slate-300'}`}
+                  >
+                    <span className="block font-semibold text-slate-900">{entry.name}</span>
+                    <span className="mt-1 block text-lg font-semibold text-slate-900">
+                      {price === null ? 'Contact us' : `${formatMoney(price, config.currency)} / ${form.interval}`}
+                    </span>
+                    <span className="mt-1 block text-xs text-slate-500">
+                      {entry.includedSeats} users · {entry.maxBranches === null ? 'unlimited branches' : `${entry.maxBranches} branch${entry.maxBranches === 1 ? '' : 'es'}`}
+                    </span>
+                    <ul className="mt-2 space-y-1 text-xs text-slate-600">
+                      {entry.features.map((feature) => (
+                        <li key={feature} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-green-600" aria-hidden />{FEATURES[feature]}</li>
+                      ))}
+                    </ul>
+                  </button>
+                );
+              })}
+            </div>
+            {plan ? (
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <label className="text-sm text-slate-700">
+                  Users
+                  <input
+                    type="number"
+                    min={plan.includedSeats}
+                    max={plan.maxSeats ?? undefined}
+                    value={form.seats}
+                    onChange={(e) => setForm((current) => ({ ...current, seats: Math.max(1, Math.floor(Number(e.target.value) || 0)) }))}
+                    className="ml-2 w-24 rounded-md border border-slate-300 px-2 py-1"
+                  />
+                  <span className="ml-2 text-xs text-slate-500">
+                    {plan.includedSeats} included{plan.maxSeats !== null ? `, up to ${plan.maxSeats}` : ''}
+                    {config.seatPrice[form.interval] !== null ? ` · ${formatMoney(config.seatPrice[form.interval], config.currency)} per extra user` : ''}
+                  </span>
+                </label>
+                <p className="text-right text-sm text-slate-600">
+                  Total{' '}
+                  <span className="text-xl font-semibold text-slate-900">{total === null ? 'not available' : formatMoney(total, config.currency)}</span>
+                  {' '}per {form.interval}
+                </p>
+              </div>
+            ) : null}
+          </fieldset>
+        ) : null}
 
         <label className="block text-sm font-medium text-slate-700">
           Company name
@@ -230,10 +340,10 @@ export default function SignupPage() {
 
         <button
           type="submit"
-          disabled={submitting || !config || (slugState !== null && !slugState.available)}
+          disabled={submitting || !config || total === null || (slugState !== null && !slugState.available)}
           className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
         >
-          {submitting ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Creating your workspace… (up to a minute)</> : 'Create workspace'}
+          {submitting ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Saving…</> : 'Register and get payment details'}
         </button>
       </form>
     </main>

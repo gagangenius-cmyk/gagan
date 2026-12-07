@@ -2,18 +2,38 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { BillingOverview } from '@/lib/billing/entitlements';
-import type { BillingInterval } from '@/lib/billing/stripe';
-import type { PlanDefinition } from '@/lib/billing/plans';
+import type { BillingInterval, PlanDefinition } from '@/lib/billing/plans';
 
-export type CatalogPrice = {
+/** Price per period; null = not offered for that period. */
+export type CatalogPlan = PlanDefinition & { prices: Record<BillingInterval, number | null> };
+
+export type BillingPayment = {
+  id: number;
+  reference: string;
+  kind: 'signup' | 'renewal';
+  plan: string;
   interval: BillingInterval;
-  available: boolean;
-  price: { amount: number | null; currency: string } | null;
-  seatPrice: { amount: number | null; currency: string } | null;
+  seats: number;
+  amount: number;
+  currency: string;
+  status: 'awaiting_payment' | 'submitted' | 'processing' | 'confirmed' | 'rejected' | 'cancelled';
+  payerReference: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  periodEnd: string | null;
+  createdAt: string;
 };
-export type CatalogPlan = PlanDefinition & { prices: CatalogPrice[] };
 
-export type BillingState = BillingOverview & { canManage: boolean; catalog: CatalogPlan[] };
+export type BillingState = BillingOverview & {
+  canManage: boolean;
+  catalog: CatalogPlan[];
+  currency?: string;
+  seatPrice?: Record<BillingInterval, number | null>;
+  openPayment: BillingPayment | null;
+  payments: BillingPayment[];
+  paymentInstructions: string;
+};
 
 let cached: BillingState | null = null;
 let inFlight: Promise<BillingState | null> | null = null;
@@ -50,13 +70,22 @@ export function useBilling(): { billing: BillingState | null; reload: () => Prom
   return { billing, reload };
 }
 
-export function formatMoney(amount: number | null | undefined, currency: string | undefined): string {
-  if (amount === null || amount === undefined || !currency) return '';
+/** Formats a decimal amount (e.g. 149.5) in a currency. */
+export function formatMoney(amount: number | string | null | undefined, currency: string | undefined): string {
+  if (amount === null || amount === undefined || amount === '' || !currency) return '';
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return '';
   try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.toUpperCase() }).format(amount / 100);
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.toUpperCase() }).format(value);
   } catch {
-    return `${(amount / 100).toFixed(2)} ${currency.toUpperCase()}`;
+    return `${value.toFixed(2)} ${currency.toUpperCase()}`;
   }
+}
+
+export function formatDate(utc: string | null | undefined): string {
+  if (!utc) return '';
+  const time = Date.parse(`${utc.replace(' ', 'T')}${/[zZ]|[+-]\d\d:?\d\d$/.test(utc) ? '' : 'Z'}`);
+  return Number.isNaN(time) ? '' : new Date(time).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 /** Whole days until a UTC 'YYYY-MM-DD HH:MM:SS' moment (negative once past). */

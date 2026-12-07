@@ -3,7 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { HRService } from '@/services/hr-service';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
-import { assertSeatCapacity, planLimitResponse, requestSeatSync } from '@/lib/billing/entitlements';
+import { assertSeatCapacity, planLimitResponse } from '@/lib/billing/entitlements';
 
 // Deliberately bypasses HRService.updateEmployee() for activate/deactivate: that
 // method does a full-column rewrite (every omitted field defaults to null), so
@@ -31,7 +31,6 @@ export async function PATCH(request: NextRequest) {
         'UPDATE crm_employee SET status = :status WHERE id IN (:ids)',
         { replacements: { status, ids: numericIds }, type: QueryTypes.UPDATE }
       );
-      requestSeatSync();
       return NextResponse.json({ success: true, updated: numericIds.length });
     }
 

@@ -1,45 +1,99 @@
--- Billing (Stripe). One subscription per tenant; Stripe is the source of
--- truth and these rows mirror it (written only by the webhook handler and the
--- seat sync), plus the trial a self-serve signup starts with.
+-- Billing (manual payments). A company pays (bank transfer or similar), the
+-- platform operator confirms the payment in the platform console, and only
+-- then is its workspace created or its paid period extended. Also the
+-- platform console's own accounts and settings, and daily usage.
 
--- Trial without a card: the workspace is fully usable until trial_ends_at,
--- then read-only until a plan is bought. NULL = no trial clock (tenants an
--- operator created or adopted, billed outside Stripe or not at all).
 ALTER TABLE tenants
+  -- Optional free trial an operator can grant (npm run tenancy -- tenant:create --trial-days).
   ADD COLUMN trial_ends_at DATETIME NULL AFTER plan,
-  ADD COLUMN past_due_since DATETIME NULL AFTER trial_ends_at;
+  -- End of the paid period (NULL = not billed: operator-managed tenants).
+  ADD COLUMN paid_until DATETIME NULL AFTER trial_ends_at,
+  ADD COLUMN billing_interval ENUM('month','year') NULL AFTER paid_until,
+  -- Users bought on top of the plan's included seats.
+  ADD COLUMN extra_seats INT NOT NULL DEFAULT 0 AFTER billing_interval;
 
-CREATE TABLE IF NOT EXISTS tenant_subscriptions (
-  tenant_id INT NOT NULL PRIMARY KEY,
-  stripe_customer_id VARCHAR(255) NOT NULL,
-  stripe_subscription_id VARCHAR(255) NULL,
-  -- Stripe's subscription status as last seen (trialing, active, past_due,
-  -- unpaid, canceled, incomplete, incomplete_expired, paused).
-  stripe_status VARCHAR(32) NULL,
-  plan VARCHAR(40) NULL,
-  billing_interval ENUM('month','year') NULL,
-  -- Seats bought on top of the plan's included seats (the seat line item).
-  extra_seats INT NOT NULL DEFAULT 0,
-  current_period_end DATETIME NULL,
-  cancel_at_period_end TINYINT(1) NOT NULL DEFAULT 0,
-  billing_email VARCHAR(255) NULL,
-  last_event_at DATETIME NULL,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_tenant_subscriptions_customer (stripe_customer_id),
-  UNIQUE KEY uq_tenant_subscriptions_subscription (stripe_subscription_id),
-  CONSTRAINT fk_tenant_subscriptions_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id) ON DELETE CASCADE
+CREATE TABLE IF NOT EXISTS platform_admins (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(60) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(190) NULL,
+  password_hash VARCHAR(100) NOT NULL,
+  -- TOTP is mandatory: enrolled on first sign-in, required on every one.
+  mfa_secret_encrypted TEXT NULL,
+  mfa_enabled TINYINT(1) NOT NULL DEFAULT 0,
+  status TINYINT(1) NOT NULL DEFAULT 1,
+  last_login_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_platform_admins_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Every webhook event once: a replayed or duplicated delivery is acknowledged
--- without being applied again.
-CREATE TABLE IF NOT EXISTS stripe_events (
-  id VARCHAR(255) NOT NULL PRIMARY KEY,
-  type VARCHAR(100) NOT NULL,
+-- Payment instructions, currency and prices, edited in the console.
+CREATE TABLE IF NOT EXISTS platform_settings (
+  setting_key VARCHAR(80) NOT NULL PRIMARY KEY,
+  setting_value TEXT NULL,
+  updated_by VARCHAR(120) NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A company that signed up and has not been approved yet. Nothing is
+-- provisioned until its payment is confirmed.
+CREATE TABLE IF NOT EXISTS signup_requests (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  status ENUM('awaiting_payment','payment_submitted','processing','approved','rejected','expired') NOT NULL DEFAULT 'awaiting_payment',
+  -- SHA-256 of the secret in the applicant's status link.
+  access_token_hash CHAR(64) NOT NULL,
+  company_name VARCHAR(120) NOT NULL,
+  slug VARCHAR(42) NOT NULL,
+  -- An address is held only while the request is open.
+  open_slug VARCHAR(42) AS (CASE WHEN status IN ('awaiting_payment','payment_submitted','processing') THEN slug END) STORED,
+  admin_name VARCHAR(100) NOT NULL,
+  admin_email VARCHAR(190) NOT NULL,
+  admin_username VARCHAR(40) NOT NULL,
+  -- bcrypt of the chosen password; cleared once the workspace exists.
+  password_hash VARCHAR(100) NULL,
+  country VARCHAR(60) NOT NULL,
+  plan VARCHAR(40) NOT NULL,
+  billing_interval ENUM('month','year') NOT NULL,
+  seats INT NOT NULL,
+  ip VARCHAR(64) NULL,
   tenant_id INT NULL,
-  received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  processed_at DATETIME NULL,
-  error TEXT NULL,
-  KEY idx_stripe_events_tenant (tenant_id, received_at)
+  review_note TEXT NULL,
+  expires_at DATETIME NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_signup_requests_token (access_token_hash),
+  UNIQUE KEY uq_signup_requests_open_slug (open_slug),
+  KEY idx_signup_requests_status (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Every payment: a new workspace (signup) or a renewal / plan change.
+CREATE TABLE IF NOT EXISTS manual_payments (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  reference_code VARCHAR(20) NOT NULL,
+  kind ENUM('signup','renewal') NOT NULL,
+  signup_request_id INT NULL,
+  tenant_id INT NULL,
+  plan VARCHAR(40) NOT NULL,
+  billing_interval ENUM('month','year') NOT NULL,
+  seats INT NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  currency CHAR(3) NOT NULL,
+  status ENUM('awaiting_payment','submitted','processing','confirmed','rejected','cancelled') NOT NULL DEFAULT 'awaiting_payment',
+  payer_reference VARCHAR(255) NULL,
+  payer_note TEXT NULL,
+  submitted_at DATETIME NULL,
+  reviewed_by VARCHAR(120) NULL,
+  reviewed_at DATETIME NULL,
+  review_note TEXT NULL,
+  -- The paid-until date this payment set, once confirmed.
+  period_end DATETIME NULL,
+  created_by VARCHAR(120) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_manual_payments_reference (reference_code),
+  KEY idx_manual_payments_status (status, created_at),
+  KEY idx_manual_payments_tenant (tenant_id, created_at),
+  CONSTRAINT fk_manual_payments_signup FOREIGN KEY (signup_request_id) REFERENCES signup_requests (id) ON DELETE SET NULL,
+  CONSTRAINT fk_manual_payments_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Daily usage snapshot per tenant (seats, branches, leads, stored files).

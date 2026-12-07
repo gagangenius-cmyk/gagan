@@ -188,7 +188,8 @@ export type ProvisionInput = {
   slug: string;
   name: string;
   hosts: string[];
-  admin: { name: string; username: string; email: string; password: string };
+  /** password (hashed here) or passwordHash (bcrypt, e.g. from a signup request). */
+  admin: { name: string; username: string; email: string; password?: string; passwordHash?: string };
   /** First branch; its country must match a crm_currency.country row. */
   branch?: { name?: string; country?: string; abbrv?: string };
   /** Company profile defaults (editable later in Settings > Company). */
@@ -197,6 +198,10 @@ export type ProvisionInput = {
   plan?: string | null;
   /** Free trial length; the workspace turns read-only when it ends without a plan. */
   trialDays?: number;
+  /** Manual billing: the paid period, its length and users bought beyond the plan's. */
+  paidUntil?: Date | null;
+  billingInterval?: 'month' | 'year' | null;
+  extraSeats?: number;
   /** Default true. Self-serve signup sets false: the admin chose the password. */
   adminMustChangePassword?: boolean;
   /**
@@ -215,7 +220,11 @@ export async function provisionTenant(input: ProvisionInput): Promise<Tenant> {
   if (!SLUG_PATTERN.test(slug)) throw new Error('Slug must be 3-42 characters: lowercase letters, digits and hyphens');
   const hosts = [...new Set(input.hosts.map(normalizeHost).filter(Boolean))];
   if (!hosts.length) throw new Error('At least one host is required');
-  if (input.admin.password.length < 10) throw new Error('The admin password must be at least 10 characters');
+  if (input.admin.passwordHash) {
+    if (!/^\$2[aby]\$\d{2}\$/.test(input.admin.passwordHash)) throw new Error('The admin password hash is not a bcrypt hash');
+  } else if (!input.admin.password || input.admin.password.length < 10) {
+    throw new Error('The admin password must be at least 10 characters');
+  }
   const dbName = tenantDbName(slug);
   quoteIdent(dbName);
 
@@ -258,7 +267,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<Tenant> {
       name: input.admin.name,
       username: input.admin.username,
       email: input.admin.email,
-      password: await bcrypt.hash(input.admin.password, 12),
+      password: input.admin.passwordHash || await bcrypt.hash(input.admin.password!, 12),
       must_change_password: input.adminMustChangePassword === false ? 0 : 1,
       role: ceo.id,
       branch: branchId,
@@ -286,7 +295,10 @@ export async function provisionTenant(input: ProvisionInput): Promise<Tenant> {
     const trialEndsAt = input.trialDays && input.trialDays > 0
       ? new Date(Date.now() + input.trialDays * 24 * 60 * 60 * 1000)
       : null;
-    await pool.query('UPDATE tenants SET status = ?, trial_ends_at = ? WHERE id = ?', [input.status || 'trialing', trialEndsAt, tenantId]);
+    await pool.query(
+      'UPDATE tenants SET status = ?, trial_ends_at = ?, paid_until = ?, billing_interval = ?, extra_seats = ? WHERE id = ?',
+      [input.status || 'trialing', trialEndsAt, input.paidUntil ?? null, input.billingInterval ?? null, input.extraSeats ?? 0, tenantId],
+    );
     await recordControlAudit(tenantId, input.actor || 'system', 'tenant.provisioned', { hosts, dbName });
     invalidateTenantCache();
     log(`Tenant ${slug} ready at ${hosts.join(', ')}`);

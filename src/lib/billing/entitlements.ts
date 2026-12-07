@@ -1,33 +1,31 @@
 // What the current workspace's plan allows, and the seat / branch limits.
 //
-// Seats are active employees (crm_employee.status = 1). With a subscription,
-// users beyond the plan's included seats are billed per seat (up to the
-// plan's maximum); during a trial without one, the included seats are the
-// limit. Limits only stop adding: a company over its limit (after a
+// Seats are active employees (crm_employee.status = 1). A workspace may have
+// as many active users as it paid for: the plan's included users plus the
+// extra users bought with the last confirmed payment (never past the plan's
+// maximum). Limits only stop adding: a company over its limit (after a
 // downgrade, say) keeps every user it has.
 
 import { NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { isMultiTenant } from '@/lib/tenancy/host';
-import { currentTenant, inCurrentTenant } from '@/lib/tenancy/context';
-import { controlPool, getTenantById, recordControlAudit, type Tenant } from '@/lib/tenancy/control';
-import { billingLock, type BillingLock } from './gate';
-import { planDefinition, FEATURES, type Feature, type PlanDefinition } from './plans';
-import { billingEnabled, seatPriceId, stripe } from './stripe';
-import { getSubscriptionRow, LIVE_SUBSCRIPTION_STATUSES, type SubscriptionRow } from './subscriptions';
+import { currentTenant } from '@/lib/tenancy/context';
+import { getTenantById, type Tenant } from '@/lib/tenancy/control';
+import { billingLock, GRACE_DAYS, type BillingLock } from './gate';
+import { planDefinition, FEATURES, type BillingInterval, type Feature, type PlanDefinition } from './plans';
 
 export type Limits = { seats: number | null; branches: number | null };
 
 /** The limits for a tenant; null = unlimited. */
-export function limitsFor(tenant: Pick<Tenant, 'plan' | 'stripeStatus'>): Limits {
+export function limitsFor(tenant: Pick<Tenant, 'plan' | 'extraSeats'>): Limits {
   const plan = planDefinition(tenant.plan);
   if (!plan) {
     // No plan: operator-managed. An unknown plan code falls back to Starter's limits.
     return tenant.plan ? { seats: 3, branches: 1 } : { seats: null, branches: null };
   }
-  const subscribed = LIVE_SUBSCRIPTION_STATUSES.has(tenant.stripeStatus || '');
-  return { seats: subscribed ? plan.maxSeats : plan.includedSeats, branches: plan.maxBranches };
+  const paid = plan.includedSeats + Math.max(0, tenant.extraSeats || 0);
+  return { seats: plan.maxSeats === null ? paid : Math.min(paid, plan.maxSeats), branches: plan.maxBranches };
 }
 
 export async function countActiveSeats(): Promise<number> {
@@ -81,7 +79,7 @@ export async function assertSeatCapacity(activating: number[] | number): Promise
   }
   if (total > seats) {
     throw new PlanLimitError(
-      `Your plan allows ${seats} active user${seats === 1 ? '' : 's'}. Deactivate a user or upgrade in Billing to add more.`,
+      `Your plan allows ${seats} active user${seats === 1 ? '' : 's'}. Deactivate a user, or add users in Billing.`,
     );
   }
 }
@@ -97,60 +95,21 @@ export async function assertBranchCapacity(adding = 1): Promise<void> {
   }
 }
 
-/**
- * Brings the subscription's seat line item in line with the active users
- * (prorated). Safe to call any time; does nothing without a live
- * subscription or when the count already matches.
- */
-export async function syncSeats(): Promise<{ changed: boolean; extraSeats?: number }> {
-  if (!billingEnabled()) return { changed: false };
-  const tenant = await currentTenant();
-  const plan = planDefinition(tenant.plan);
-  const row = await getSubscriptionRow(tenant.id);
-  if (!plan || !row?.stripe_subscription_id || !LIVE_SUBSCRIPTION_STATUSES.has(row.stripe_status || '') || !row.billing_interval) {
-    return { changed: false };
-  }
-  const wanted = Math.max(0, (await countActiveSeats()) - plan.includedSeats);
-  if (wanted === row.extra_seats) return { changed: false, extraSeats: wanted };
-
-  const seatPrice = seatPriceId(row.billing_interval);
-  if (!seatPrice) {
-    console.error(`Seat price for ${row.billing_interval}ly billing is not configured; ${tenant.slug} not updated`);
-    return { changed: false };
-  }
-  const subscription = await stripe().subscriptions.retrieve(row.stripe_subscription_id);
-  const seatItem = subscription.items.data.find((item) => item.price.id === seatPrice);
-  const items = seatItem
-    ? [wanted === 0 ? { id: seatItem.id, deleted: true } : { id: seatItem.id, quantity: wanted }]
-    : wanted > 0 ? [{ price: seatPrice, quantity: wanted }] : [];
-  if (!items.length) return { changed: false, extraSeats: wanted };
-
-  await stripe().subscriptions.update(row.stripe_subscription_id, { items, proration_behavior: 'create_prorations' });
-  // The webhook mirrors the result too; recording it now keeps a burst of
-  // changes from sending the same update twice.
-  await controlPool().query('UPDATE tenant_subscriptions SET extra_seats = ? WHERE tenant_id = ?', [wanted, tenant.id]);
-  await recordControlAudit(tenant.id, 'billing', 'billing.seats_synced', { from: row.extra_seats, to: wanted });
-  return { changed: true, extraSeats: wanted };
-}
-
-/** Fire-and-forget seat sync after users were added, (de)activated or removed. */
-export function requestSeatSync(): void {
-  if (!billingEnabled()) return;
-  inCurrentTenant(syncSeats).catch((error) => console.error('Seat sync failed:', error));
-}
-
 export type BillingOverview = {
+  /** Billing applies to this workspace (multi-tenant mode). */
   enabled: boolean;
   plan: PlanDefinition | null;
-  /** Operator-managed workspace (no plan): every feature, no limits, no self-serve billing. */
+  /** Operator-managed workspace (no plan): every feature, no limits, nothing to pay here. */
   managed: boolean;
   features: Record<Feature, boolean>;
   status: Tenant['status'] | null;
   trialEndsAt: string | null;
+  paidUntil: string | null;
+  billingInterval: BillingInterval | null;
+  /** Paid users (included + extra). */
+  paidSeats: number | null;
+  graceDays: number;
   lock: BillingLock | null;
-  pastDueSince: string | null;
-  subscription: Pick<SubscriptionRow, 'stripe_status' | 'billing_interval' | 'extra_seats' | 'current_period_end' | 'cancel_at_period_end'> | null;
-  hasCustomer: boolean;
   usage: { seats: number; branches: number };
   limits: Limits;
 };
@@ -163,36 +122,29 @@ export async function getBillingOverview(): Promise<BillingOverview> {
   if (!isMultiTenant()) {
     return {
       enabled: false, plan: null, managed: true, features: allFeatures(() => true), status: null, trialEndsAt: null,
-      lock: null, pastDueSince: null, subscription: null, hasCustomer: false,
+      paidUntil: null, billingInterval: null, paidSeats: null, graceDays: GRACE_DAYS, lock: null,
       usage: { seats, branches }, limits: { seats: null, branches: null },
     };
   }
   // Fresh from the control plane, not the 60-second host cache: this is the
-  // screen people look at right after paying.
+  // screen people look at right after a payment is confirmed.
   const scoped = await currentTenant();
   const tenant = (await getTenantById(scoped.id)) ?? scoped;
   const plan = planDefinition(tenant.plan);
-  const row = await getSubscriptionRow(tenant.id);
+  const limits = limitsFor(tenant);
   return {
-    enabled: billingEnabled(),
+    enabled: true,
     plan,
     managed: !tenant.plan,
     features: allFeatures((feature) => !tenant.plan || (plan?.features.includes(feature) ?? false)),
     status: tenant.status,
     trialEndsAt: tenant.trialEndsAt,
+    paidUntil: tenant.paidUntil,
+    billingInterval: tenant.billingInterval,
+    paidSeats: plan ? limits.seats : null,
+    graceDays: GRACE_DAYS,
     lock: billingLock(tenant),
-    pastDueSince: tenant.pastDueSince,
-    subscription: row?.stripe_subscription_id
-      ? {
-          stripe_status: row.stripe_status,
-          billing_interval: row.billing_interval,
-          extra_seats: row.extra_seats,
-          current_period_end: row.current_period_end,
-          cancel_at_period_end: row.cancel_at_period_end,
-        }
-      : null,
-    hasCustomer: Boolean(row),
     usage: { seats, branches },
-    limits: limitsFor(tenant),
+    limits,
   };
 }

@@ -16,10 +16,13 @@ export type Tenant = {
   dbName: string;
   status: TenantStatus;
   plan: string | null;
-  /** Billing state (see src/lib/billing/gate.ts); all null for unbilled tenants. */
+  /** Billing state (see src/lib/billing/gate.ts); null for unbilled tenants. */
   trialEndsAt: string | null;
-  pastDueSince: string | null;
-  stripeStatus: string | null;
+  /** End of the paid period (NULL = not billed: operator-managed). */
+  paidUntil: string | null;
+  billingInterval: 'month' | 'year' | null;
+  /** Users bought on top of the plan's included seats. */
+  extraSeats: number;
 };
 
 /** Tenants whose users may sign in and use the app. */
@@ -42,7 +45,7 @@ export function controlPool(): mysql.Pool {
     uri,
     connectionLimit: Number(process.env.CONTROL_DB_POOL_MAX) || 5,
     dateStrings: true,
-    // DATETIMEs here (trial ends, past due since) are written and read as UTC.
+    // DATETIMEs here (trial ends, paid until) are written and read as UTC.
     timezone: 'Z',
     enableKeepAlive: true,
   });
@@ -57,8 +60,9 @@ type TenantRow = {
   status: TenantStatus;
   plan: string | null;
   trial_ends_at: string | null;
-  past_due_since: string | null;
-  stripe_status: string | null;
+  paid_until: string | null;
+  billing_interval: 'month' | 'year' | null;
+  extra_seats: number;
 };
 
 const toTenant = (row: TenantRow): Tenant => {
@@ -73,13 +77,13 @@ const toTenant = (row: TenantRow): Tenant => {
     status: row.status,
     plan: row.plan,
     trialEndsAt: row.trial_ends_at,
-    pastDueSince: row.past_due_since,
-    stripeStatus: row.stripe_status,
+    paidUntil: row.paid_until,
+    billingInterval: row.billing_interval,
+    extraSeats: Number(row.extra_seats) || 0,
   };
 };
 
-const TENANT_COLUMNS = 't.id, t.slug, t.name, t.db_name, t.status, t.plan, t.trial_ends_at, t.past_due_since, s.stripe_status';
-const SUBSCRIPTION_JOIN = 'LEFT JOIN tenant_subscriptions s ON s.tenant_id = t.id';
+const TENANT_COLUMNS = 't.id, t.slug, t.name, t.db_name, t.status, t.plan, t.trial_ends_at, t.paid_until, t.billing_interval, t.extra_seats';
 
 const hostCache = (globalThis.__dmTenantHostCache ??= new Map());
 // TENANT_CACHE_TTL_MS: how long a host's tenant (status, plan, billing state)
@@ -101,7 +105,7 @@ export async function resolveTenantByHost(rawHost: string): Promise<Tenant | nul
   if (cached && cached.expires > Date.now()) return cached.tenant;
 
   const [rows] = await controlPool().query<(TenantRow & mysql.RowDataPacket)[]>(
-    `SELECT ${TENANT_COLUMNS} FROM tenant_domains d JOIN tenants t ON t.id = d.tenant_id ${SUBSCRIPTION_JOIN} WHERE d.host = ? LIMIT 1`,
+    `SELECT ${TENANT_COLUMNS} FROM tenant_domains d JOIN tenants t ON t.id = d.tenant_id WHERE d.host = ? LIMIT 1`,
     [host],
   );
   const tenant = rows[0] ? toTenant(rows[0]) : null;
@@ -115,7 +119,7 @@ export function invalidateTenantCache(): void {
 
 export async function getTenantById(id: number): Promise<Tenant | null> {
   const [rows] = await controlPool().query<(TenantRow & mysql.RowDataPacket)[]>(
-    `SELECT ${TENANT_COLUMNS} FROM tenants t ${SUBSCRIPTION_JOIN} WHERE t.id = ? LIMIT 1`,
+    `SELECT ${TENANT_COLUMNS} FROM tenants t WHERE t.id = ? LIMIT 1`,
     [id],
   );
   return rows[0] ? toTenant(rows[0]) : null;
@@ -123,7 +127,7 @@ export async function getTenantById(id: number): Promise<Tenant | null> {
 
 export async function getTenantBySlug(slug: string): Promise<Tenant | null> {
   const [rows] = await controlPool().query<(TenantRow & mysql.RowDataPacket)[]>(
-    `SELECT ${TENANT_COLUMNS} FROM tenants t ${SUBSCRIPTION_JOIN} WHERE t.slug = ? LIMIT 1`,
+    `SELECT ${TENANT_COLUMNS} FROM tenants t WHERE t.slug = ? LIMIT 1`,
     [slug],
   );
   return rows[0] ? toTenant(rows[0]) : null;
@@ -132,7 +136,7 @@ export async function getTenantBySlug(slug: string): Promise<Tenant | null> {
 export async function listTenants(statuses?: TenantStatus[]): Promise<Tenant[]> {
   const where = statuses?.length ? 'WHERE t.status IN (?)' : '';
   const [rows] = await controlPool().query<(TenantRow & mysql.RowDataPacket)[]>(
-    `SELECT ${TENANT_COLUMNS} FROM tenants t ${SUBSCRIPTION_JOIN} ${where} ORDER BY t.id`,
+    `SELECT ${TENANT_COLUMNS} FROM tenants t ${where} ORDER BY t.id`,
     statuses?.length ? [statuses] : [],
   );
   return rows.map(toTenant);

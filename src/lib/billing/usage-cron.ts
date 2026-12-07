@@ -1,6 +1,5 @@
 // Nightly, per tenant: record usage (seats, branches, leads, stored files)
-// in the control plane, and reconcile the subscription's seat count with the
-// active users - catching any change whose immediate sync was lost.
+// in the control plane, for the platform console.
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -11,7 +10,7 @@ import { forEachTenant } from '@/lib/tenancy/jobs';
 import { currentTenant } from '@/lib/tenancy/context';
 import { controlPool } from '@/lib/tenancy/control';
 import { storageRoot } from '@/lib/storage';
-import { countActiveBranches, countActiveSeats, syncSeats } from './entitlements';
+import { countActiveBranches, countActiveSeats } from './entitlements';
 
 declare global {
   var __dmBillingUsageCronStarted: boolean | undefined;
@@ -49,7 +48,6 @@ export async function recordUsageForCurrentTenant(): Promise<void> {
        storage_bytes = VALUES(storage_bytes), recorded_at = CURRENT_TIMESTAMP`,
     [tenant.id, seats, branches, Number(leadRow?.total) || 0, storageBytes],
   );
-  await syncSeats();
 }
 
 export async function runBillingUsageJob(): Promise<void> {

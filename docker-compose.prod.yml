@@ -108,6 +108,11 @@ services:
       - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL:-1G}
       - --slow-query-log=ON
       - --long-query-time=0.5
+      # Binary log (on by default in 8.x) kept 8 days: with the nightly dump
+      # it allows point-in-time recovery (deploy/backup/restore.sh --until).
+      - --log-bin=binlog
+      - --binlog-format=ROW
+      - --binlog-expire-logs-seconds=691200
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
@@ -142,21 +147,57 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     networks: [backend]
 
-  # Nightly compressed MySQL dump, kept 14 days (copy off-site, see deploy/README.md).
+  # Encrypted nightly dumps of every database + the file store, hourly
+  # binary logs, monthly restore drill (deploy/backup/backup.sh).
   backup:
     image: mysql:8.4
     restart: unless-stopped
     environment:
       MYSQL_PWD: ${DB_ROOT_PASSWORD}
       DB_NAME: ${DB_NAME}
-    entrypoint: ["/bin/sh", "/backup.sh"]
+      TENANCY_MODE: ${TENANCY_MODE:-single}
+      CONTROL_DB_NAME: ${CONTROL_DB_NAME:-saas_control}
+      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:-}
+      BACKUP_DRILL_HEARTBEAT_URL: ${BACKUP_DRILL_HEARTBEAT_URL:-}
+    entrypoint: ["/bin/bash", "/backup.sh"]
+    secrets:
+      - backup_passphrase
     volumes:
       - ./deploy/backup/backup.sh:/backup.sh:ro
+      - ./deploy/backup/restore.sh:/restore.sh:ro
       - mysql_backups:/backups
+      # Read-only: closed binary logs, and the uploaded files.
+      - mysql_data:/var/lib/mysql:ro
+      - private_storage:/private-storage:ro
     depends_on:
       mysql:
         condition: service_healthy
-    networks: [backend]
+    # backend: MySQL; edge: outbound heartbeat pings.
+    networks: [backend, edge]
+
+  # Copies /backups off the server (S3, Cloudflare R2, Backblaze B2...) every
+  # hour. Copy, never sync: deleting or encrypting files on this server does
+  # not touch the copies. Configure the remote named "offsite" with
+  # RCLONE_CONFIG_OFFSITE_* (deploy/README.md); give its key write-only access
+  # and turn on object lock / versioning in the bucket.
+  offsite:
+    image: rclone/rclone:1.69
+    restart: unless-stopped
+    env_file: .env.production
+    entrypoint: ["/bin/sh", "/offsite.sh"]
+    volumes:
+      - ./deploy/backup/offsite.sh:/offsite.sh:ro
+      - mysql_backups:/backups:ro
+    networks: [edge]
+    security_opt:
+      - no-new-privileges:true
+
+secrets:
+  # One line of random text (openssl rand -base64 48). Keep a copy OUTSIDE
+  # this server (password manager): without it the backups cannot be read.
+  backup_passphrase:
+    file: ./deploy/secrets/backup_passphrase
 
 volumes:
   mysql_data:

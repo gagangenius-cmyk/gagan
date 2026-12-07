@@ -62,3 +62,6 @@ next-env.d.ts
 
 # TLS private keys / origin certificates
 /deploy/nginx/certs/
+
+# Deployment secrets (backup passphrase)
+deploy/secrets/

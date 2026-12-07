@@ -62,13 +62,48 @@ win: today every query crosses the internet to a remote database.
 
 ## 5. Backups
 
-The `backup` service writes a gzip'd dump nightly to the `mysql_backups` volume (14-day
-retention). **Also copy them off the server** (e.g. `rclone` to S3/R2/B2 from a host cron)
-and test a restore every quarter:
+What the `backup` service does (deploy/backup/backup.sh):
+
+| When | What | Kept |
+| --- | --- | --- |
+| nightly, 02:00 UTC | every database - single-tenant `DB_NAME`, or the control plane plus every workspace database - and the file store, gzip'd and AES-256 encrypted, with a SHA-256 manifest, in `/backups/daily/<stamp>/` | `BACKUP_RETENTION_DAYS` (14) |
+| hourly | closed MySQL binary logs, encrypted, in `/backups/binlog/` (point-in-time recovery, at most ~1 h lost) | 8 days |
+| 1st of the month | restore drill: checksums verified, the control-plane dump and one random workspace dump restored into scratch databases and dropped, the file archive read | - |
+
+The `offsite` service copies `/backups` to object storage every hour (copy only, never delete).
+
+**Set up (once):**
+
+1. Passphrase - without it nothing is backed up, and without a copy of it nothing can be restored:
+   ```sh
+   mkdir -p deploy/secrets && openssl rand -base64 48 > deploy/secrets/backup_passphrase && chmod 600 deploy/secrets/backup_passphrase
+   ```
+   Store a copy in your password manager, **not** on this server.
+2. Off-site: create a bucket (Cloudflare R2, Backblaze B2, S3) with object lock or versioning, and a key
+   that can write but not delete. Put `RCLONE_CONFIG_OFFSITE_*` and `OFFSITE_PATH` in `.env.production`
+   (example in deploy/backup/offsite.sh). Use a bucket lifecycle rule for retention (e.g. 90 days).
+3. Monitoring: create three checks in Healthchecks.io / Better Stack and set `BACKUP_HEARTBEAT_URL`
+   (daily), `BACKUP_DRILL_HEARTBEAT_URL` (monthly) and `OFFSITE_HEARTBEAT_URL` (hourly). A missing ping
+   means a missing backup.
+
+**Run by hand:** `docker compose -f docker-compose.prod.yml exec backup /backup.sh once` (or `binlogs`, `drill`).
+
+**Restore** (always into a new database first, check it, then switch):
 
 ```sh
-gunzip -c <dump>.sql.gz | docker compose ... exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" restore_test'
+# whole database as of last night
+docker compose -f docker-compose.prod.yml exec backup /restore.sh /backups/daily/<stamp>/tenant_acme.sql.gz.enc tenant_acme_restored
+# to a moment (UTC), e.g. just before a bad bulk delete
+docker compose -f docker-compose.prod.yml exec backup /restore.sh /backups/daily/<stamp>/tenant_acme.sql.gz.enc tenant_acme_restored --until "2027-01-02 14:35:00"
 ```
+Then either rename the databases, or (multi-tenant) point the workspace at the copy:
+`UPDATE saas_control.tenants SET db_name = 'tenant_acme_restored' WHERE slug = 'acme'` (the app picks it
+up within a minute). Files:
+`openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:/run/secrets/backup_passphrase < files.tar.gz.enc | tar -xzf - -C <dir>`.
+Restoring a copy from off-site: `rclone copy offsite:<path>/daily/<stamp> /backups/daily/<stamp>` first.
+
+**Quarterly:** besides the automatic drill, restore one workspace by hand to a moment with `--until`
+and log in to it - and record the time it took (your real recovery time).
 
 ## 6. Health and monitoring
 

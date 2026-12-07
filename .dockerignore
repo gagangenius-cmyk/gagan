@@ -26,8 +26,10 @@ build_*.txt
 
 # Not needed at runtime
 docs
-migrations
 *.sql
+# ...except the schema the app needs to create and migrate workspaces
+!db/**/*.sql
+!migrations/*.sql
 deploy
 docker-compose*.yml
 Dockerfile*

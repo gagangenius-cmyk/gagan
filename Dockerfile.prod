@@ -20,8 +20,11 @@ COPY . .
 # NEXT_PUBLIC_* values are inlined into the browser bundle at build time.
 ARG NEXT_PUBLIC_PUSHER_KEY=""
 ARG NEXT_PUBLIC_PUSHER_CLUSTER=""
+# single | multi - must match TENANCY_MODE (compose passes it).
+ARG NEXT_PUBLIC_TENANCY_MODE="single"
 ENV NEXT_PUBLIC_PUSHER_KEY=$NEXT_PUBLIC_PUSHER_KEY \
-    NEXT_PUBLIC_PUSHER_CLUSTER=$NEXT_PUBLIC_PUSHER_CLUSTER
+    NEXT_PUBLIC_PUSHER_CLUSTER=$NEXT_PUBLIC_PUSHER_CLUSTER \
+    NEXT_PUBLIC_TENANCY_MODE=$NEXT_PUBLIC_TENANCY_MODE
 RUN npm run build
 
 # ── runtime ───────────────────────────────────────────────────────────────────
@@ -39,6 +42,10 @@ RUN addgroup --system --gid 1001 nodejs \
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# Schema files: provisioning a workspace (signup confirmed in the platform
+# console) and the worker's migrations read them at runtime.
+COPY --from=builder /app/db ./db
+COPY --from=builder /app/migrations ./migrations
 
 # Generated documents (payslips, letters) live outside public/ and are served
 # only through the signature-checked /api/generated-documents route. Mount a

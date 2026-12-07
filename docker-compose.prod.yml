@@ -147,6 +147,33 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     networks: [backend]
 
+  # Operator commands (npm run tenancy, migrations), run on demand only:
+  #   docker compose -f docker-compose.prod.yml --env-file .env.production   #     --profile tools run --rm ops npm run tenancy -- tenant:list
+  # Built from the build stage, which still has the full source and scripts.
+  ops:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      target: builder
+      args:
+        NEXT_PUBLIC_PUSHER_KEY: ${NEXT_PUBLIC_PUSHER_KEY:-}
+        NEXT_PUBLIC_TENANCY_MODE: ${TENANCY_MODE:-single}
+        NEXT_PUBLIC_PUSHER_CLUSTER: ${NEXT_PUBLIC_PUSHER_CLUSTER:-}
+    image: crm-ops:latest
+    env_file: .env.production
+    environment:
+      <<: *app-env
+      RUN_SCHEDULED_JOBS: "false"
+    volumes:
+      - private_storage:/app/private-storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks: [backend]
+    security_opt:
+      - no-new-privileges:true
+
   # Encrypted nightly dumps of every database + the file store, hourly
   # binary logs, monthly restore drill (deploy/backup/backup.sh).
   backup:

@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { hostFromHeaders, isMultiTenant } from '@/lib/tenancy/host';
+import { resolveTenantByHost, SERVABLE_STATUSES } from '@/lib/tenancy/control';
 
 // Next.js 16 request proxy (formerly middleware). Runs before every /api route.
 //
@@ -8,6 +10,14 @@ import { NextRequest, NextResponse } from 'next/server';
 // check that state-changing API requests sent by a browser come from our own
 // origin. Requests without Origin and Sec-Fetch-Site (server-to-server calls,
 // curl, webhooks) are unaffected - they cannot carry a victim's cookies.
+//
+// Multi-tenant mode (TENANCY_MODE=multi) adds two things:
+//  - the request host must belong to a tenant that may be served (404 / 403
+//    otherwise), so no route ever runs for an unknown host;
+//  - every JWT the request carries (session cookies or Bearer header) must
+//    name this host as its audience. One that was minted on another tenant's
+//    host is removed before the route sees it, so the request simply counts
+//    as signed out there. requireAuth() checks the audience again.
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -26,6 +36,12 @@ const CROSS_ORIGIN_ALLOWED = [
   '/api/client-error-report',
   '/api/v1/',
 ];
+
+// Reachable on any host in multi-tenant mode (uptime probes use the bare IP).
+const TENANTLESS_PATHS = new Set(['/api/health']);
+
+// Cookies that hold JWTs; refresh-token is opaque and lives in the tenant DB.
+const JWT_COOKIES = ['auth-token', 'client-auth-token', 'mfa-pending-token'];
 
 const isCrossOriginAllowed = (pathname: string) =>
   CROSS_ORIGIN_ALLOWED.some((prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`));
@@ -52,7 +68,55 @@ function isSameOrigin(request: NextRequest, origin: string): boolean {
   return originHost === requestHost;
 }
 
-export function proxy(request: NextRequest) {
+/**
+ * The `aud` claim of a JWT, read without verifying it. Enough here: a token
+ * whose payload was edited fails signature verification in the route anyway.
+ * Anything that isn't a JWT yields undefined.
+ */
+function unverifiedAudience(token: string): unknown {
+  const parts = token.split('.');
+  if (parts.length !== 3) return undefined;
+  try {
+    const json = atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const claims = JSON.parse(json) as { aud?: unknown };
+    return claims && typeof claims === 'object' ? claims.aud : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const issuedFor = (token: string, host: string) => {
+  const aud = unverifiedAudience(token);
+  return aud === host || (Array.isArray(aud) && aud.length === 1 && aud[0] === host);
+};
+
+/** Request headers without credentials minted for another host, or null if none. */
+function withoutForeignTokens(request: NextRequest, host: string): Headers | null {
+  const headers = new Headers(request.headers);
+  let changed = false;
+
+  for (const name of JWT_COOKIES) {
+    const value = request.cookies.get(name)?.value;
+    if (value && !issuedFor(value, host)) {
+      request.cookies.delete(name);
+      changed = true;
+    }
+  }
+  if (changed) {
+    const cookie = request.cookies.toString();
+    if (cookie) headers.set('cookie', cookie);
+    else headers.delete('cookie');
+  }
+
+  const bearer = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (bearer && bearer.split('.').length === 3 && !issuedFor(bearer, host)) {
+    headers.delete('authorization');
+    changed = true;
+  }
+  return changed ? headers : null;
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (!SAFE_METHODS.has(request.method) && !isCrossOriginAllowed(pathname)) {
@@ -64,6 +128,25 @@ export function proxy(request: NextRequest) {
     if (crossSite) {
       return NextResponse.json({ error: 'Cross-site request blocked' }, { status: 403 });
     }
+  }
+
+  if (isMultiTenant() && !TENANTLESS_PATHS.has(pathname)) {
+    const host = hostFromHeaders(request.headers);
+    let tenant;
+    try {
+      tenant = await resolveTenantByHost(host);
+    } catch (error) {
+      console.error('Tenant lookup failed:', error);
+      return NextResponse.json({ error: 'Service temporarily unavailable' }, { status: 503 });
+    }
+    if (!tenant) {
+      return NextResponse.json({ error: 'No workspace is configured for this address' }, { status: 404 });
+    }
+    if (!SERVABLE_STATUSES.has(tenant.status)) {
+      return NextResponse.json({ error: 'This workspace is not available. Contact your administrator.' }, { status: 403 });
+    }
+    const headers = withoutForeignTokens(request, host);
+    if (headers) return NextResponse.next({ request: { headers } });
   }
 
   return NextResponse.next();

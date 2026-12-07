@@ -6,6 +6,7 @@ import { sequelize } from './sequelize'
 import { getModulePermissionsForRole } from './modulePermissions'
 import { getJwtSecret } from './jwtSecret'
 import { ACCESS_TOKEN_TTL_SECONDS } from './sessions'
+import { isMultiTenant } from './tenancy/host.ts'
 
 const JWT_SECRET = getJwtSecret()
 
@@ -27,9 +28,7 @@ export interface User {
   sid?: string
 }
 
-export interface AuthUser extends User {
-  token: string
-}
+export type AuthUser = User
 
 type AuthEmployeeRow = {
   id: number
@@ -52,9 +51,25 @@ export async function verifyPassword(password: string, hashedPassword: string): 
   return bcrypt.compare(password, hashedPassword)
 }
 
+/**
+ * jwt.sign options naming the token's audience: the tenant host it was issued
+ * on (see tokenAudience() in src/lib/tenancy/host.ts). Multi-tenant mode
+ * refuses to mint a token without one - such a token would be valid on every
+ * tenant that shares the signing secret.
+ */
+export function audienceOption(audience: string | undefined): jwt.SignOptions {
+  if (audience) return { audience }
+  if (isMultiTenant()) throw new Error('Tokens must name their tenant host (audience) in multi-tenant mode')
+  return {}
+}
+
+/** Multi-tenant mode: a token without an audience is never accepted. */
+export const hasRequiredAudience = (claims: Record<string, unknown>) =>
+  !isMultiTenant() || (typeof claims.aud === 'string' && claims.aud.length > 0)
+
 // Access token: short-lived on purpose (see src/lib/sessions.ts) - it is
 // renewed through the refresh token, which re-reads status and permissions.
-export function generateToken(user: User, sessionId?: string): string {
+export function generateToken(user: User, sessionId?: string, audience?: string): string {
   return jwt.sign(
     {
       ...(sessionId ? { sid: sessionId } : {}),
@@ -71,7 +86,7 @@ export function generateToken(user: User, sessionId?: string): string {
       permissions: user.permissions
     },
     JWT_SECRET,
-    { expiresIn: ACCESS_TOKEN_TTL_SECONDS, algorithm: 'HS256' }
+    { expiresIn: ACCESS_TOKEN_TTL_SECONDS, algorithm: 'HS256', ...audienceOption(audience) }
   )
 }
 
@@ -91,6 +106,9 @@ export function verifyToken(token: string): User | null {
     if (!decoded || typeof decoded !== 'object') return null
     const claims = decoded as Record<string, unknown>
     if ('purpose' in claims || 'principalType' in claims) return null
+    // Which tenant host it is for is compared with the request host in
+    // src/proxy.ts and requireAuth(); here only its presence.
+    if (!hasRequiredAudience(claims)) return null
     if (typeof claims.id !== 'number' || !Array.isArray(claims.permissions)) return null
     return decoded as unknown as User
   } catch {
@@ -106,13 +124,21 @@ export function verifyToken(token: string): User | null {
 // tokens without a `purpose`, and requireAuth() reads `auth-token` alone.
 const MFA_PENDING_PURPOSE = 'mfa-pending'
 
-export function generateMfaPendingToken(employeeId: number): string {
-  return jwt.sign({ id: employeeId, purpose: MFA_PENDING_PURPOSE }, JWT_SECRET, { expiresIn: '5m', algorithm: 'HS256' })
+export function generateMfaPendingToken(employeeId: number, audience?: string): string {
+  return jwt.sign({ id: employeeId, purpose: MFA_PENDING_PURPOSE }, JWT_SECRET, {
+    expiresIn: '5m',
+    algorithm: 'HS256',
+    ...audienceOption(audience),
+  })
 }
 
-export function verifyMfaPendingToken(token: string): number | null {
+export function verifyMfaPendingToken(token: string, audience?: string): number | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET, JWT_VERIFY_OPTIONS) as { id: number; purpose: string }
+    if (isMultiTenant() && !audience) return null
+    const decoded = jwt.verify(token, JWT_SECRET, {
+      ...JWT_VERIFY_OPTIONS,
+      ...(isMultiTenant() ? { audience } : {}),
+    }) as unknown as { id: number; purpose: string }
     return decoded.purpose === MFA_PENDING_PURPOSE ? decoded.id : null
   } catch {
     return null
@@ -198,8 +224,9 @@ async function buildAuthUser(user: AuthEmployeeRow, roleType: string, roleName: 
     mustChangePassword: Number(user.must_change_password || 0) === 1,
   };
 
-  const token = generateToken(userWithoutPassword);
-  return { ...userWithoutPassword, token };
+  // The access token itself is minted by startStaffSession(), which knows the
+  // session id and the tenant host.
+  return userWithoutPassword;
 }
 
 async function loadEmployeeAndRole(where: Record<string, unknown>): Promise<{ user: AuthEmployeeRow; roleType: string; roleName: string } | null> {

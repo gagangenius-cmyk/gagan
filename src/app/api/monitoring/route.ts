@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
-import { unstable_cache } from 'next/cache';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { canViewAllBranches } from '@/lib/roleChecks';
-import { CACHE_TAGS } from '@/lib/reportCache';
+import { CACHE_TAGS, tenantCache } from '@/lib/reportCache';
 import { safeErrorMessage } from '@/lib/apiError';
 
 let dbInitialized = false;
@@ -265,7 +264,7 @@ async function computeMonitoringData(scopeToBranch: boolean, userBranch: number)
     };
 }
 
-const getCachedMonitoringData = unstable_cache(
+const getCachedMonitoringData = tenantCache(
   computeMonitoringData,
   ['monitoring'],
   { tags: [CACHE_TAGS.leads, CACHE_TAGS.appointments, CACHE_TAGS.employees], revalidate: 15 },

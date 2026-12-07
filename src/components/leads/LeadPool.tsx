@@ -4,7 +4,7 @@ import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useSortableData, SortableTh } from '@/components/ui/sortable-th';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useDebounce } from '@/hooks/useDebounce';
-import { getPusherClient, leadPoolChannelName, type LeadPoolEventPayload } from '@/lib/pusherClient';
+import { subscribeTenantChannel, leadPoolChannelName, type LeadPoolEventPayload } from '@/lib/pusherClient';
 import { useLeadFilterOptions } from '@/hooks/useLookups';
 import {
   Users, Search, RefreshCw, ChevronLeft, ChevronRight,
@@ -179,28 +179,26 @@ export default function LeadPool() {
   useEffect(() => {
     const branchId = data?.userBranch;
     if (!branchId) return;
-    const pusher = getPusherClient();
-    if (!pusher) return;
 
-    const channel = pusher.subscribe(leadPoolChannelName(branchId));
-    const handleClaimed = (payload: LeadPoolEventPayload) => {
-      setSelectedIds((prev) => {
-        if (!prev.has(payload.leadId)) return prev;
-        const next = new Set(prev);
-        next.delete(payload.leadId);
-        return next;
-      });
-      setData((prev) => prev ? { ...prev, leads: prev.leads.filter((l) => l.id !== payload.leadId) } : prev);
-    };
-    const handleNew = () => setNewArrivals((n) => n + 1);
-    channel.bind('lead-pool:claimed', handleClaimed);
-    channel.bind('lead-pool:new', handleNew);
+    return subscribeTenantChannel(leadPoolChannelName(branchId), (channel) => {
+      const handleClaimed = (payload: LeadPoolEventPayload) => {
+        setSelectedIds((prev) => {
+          if (!prev.has(payload.leadId)) return prev;
+          const next = new Set(prev);
+          next.delete(payload.leadId);
+          return next;
+        });
+        setData((prev) => prev ? { ...prev, leads: prev.leads.filter((l) => l.id !== payload.leadId) } : prev);
+      };
+      const handleNew = () => setNewArrivals((n) => n + 1);
+      channel.bind('lead-pool:claimed', handleClaimed);
+      channel.bind('lead-pool:new', handleNew);
 
-    return () => {
-      channel.unbind('lead-pool:claimed', handleClaimed);
-      channel.unbind('lead-pool:new', handleNew);
-      pusher.unsubscribe(leadPoolChannelName(branchId));
-    };
+      return () => {
+        channel.unbind('lead-pool:claimed', handleClaimed);
+        channel.unbind('lead-pool:new', handleNew);
+      };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data?.userBranch]);
 

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
-import { getPusherClient, notificationChannelName, type NotificationPushPayload } from '@/lib/pusherClient';
+import { subscribeTenantChannel, notificationChannelName, type NotificationPushPayload } from '@/lib/pusherClient';
 import { useSmartPolling } from '@/hooks/useSmartPolling';
 
 interface Notification {
@@ -132,34 +132,30 @@ export default function NotificationCenter() {
   // uses for chat messages.
   useEffect(() => {
     if (!userId) return;
-    const pusher = getPusherClient();
-    if (!pusher) return;
 
-    const channel = pusher.subscribe(notificationChannelName(userId));
-    const handleNewNotification = (payload: NotificationPushPayload) => {
-      setNotifications((prev) => (prev.some((n) => n.id === payload.id) ? prev : [
-        {
-          id: payload.id,
-          type: payload.type as Notification['type'],
-          title: payload.title,
-          message: payload.message,
-          priority: payload.priority as Notification['priority'],
-          isRead: payload.isRead,
-          createdAt: payload.createdAt,
-          relatedId: payload.relatedId ?? undefined,
-          relatedType: payload.relatedType as Notification['relatedType'],
-          link: payload.link,
-        },
-        ...prev,
-      ]));
-      if (!payload.isRead) setUnreadCount((prev) => prev + 1);
-    };
-    channel.bind('new-notification', handleNewNotification);
+    return subscribeTenantChannel(notificationChannelName(userId), (channel) => {
+      const handleNewNotification = (payload: NotificationPushPayload) => {
+        setNotifications((prev) => (prev.some((n) => n.id === payload.id) ? prev : [
+          {
+            id: payload.id,
+            type: payload.type as Notification['type'],
+            title: payload.title,
+            message: payload.message,
+            priority: payload.priority as Notification['priority'],
+            isRead: payload.isRead,
+            createdAt: payload.createdAt,
+            relatedId: payload.relatedId ?? undefined,
+            relatedType: payload.relatedType as Notification['relatedType'],
+            link: payload.link,
+          },
+          ...prev,
+        ]));
+        if (!payload.isRead) setUnreadCount((prev) => prev + 1);
+      };
+      channel.bind('new-notification', handleNewNotification);
 
-    return () => {
-      channel.unbind('new-notification', handleNewNotification);
-      pusher.unsubscribe(notificationChannelName(userId));
-    };
+      return () => channel.unbind('new-notification', handleNewNotification);
+    });
   }, [userId]);
 
   const fetchNotifications = async () => {

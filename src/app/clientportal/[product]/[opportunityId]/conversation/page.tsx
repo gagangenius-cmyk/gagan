@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Loader2, Send } from 'lucide-react';
-import { getPusherClient, chatChannelName, type ChatPushMessage } from '@/lib/pusherClient';
+import { subscribeTenantChannel, chatChannelName, type ChatPushMessage } from '@/lib/pusherClient';
 import { useSmartPolling } from '@/hooks/useSmartPolling';
 
 interface Message {
@@ -41,20 +41,15 @@ export default function ConversationPage() {
   useSmartPolling(load, { intervalMs: POLL_INTERVAL_MS, realtimeIntervalMs: 60_000, enabled: Boolean(params.opportunityId) });
 
   useEffect(() => {
-    const pusher = getPusherClient();
-    if (!pusher || !params.opportunityId) return;
+    if (!params.opportunityId) return;
 
-    const opportunityId = Number(params.opportunityId);
-    const channel = pusher.subscribe(chatChannelName(opportunityId));
-    const handleNewMessage = (message: ChatPushMessage) => {
-      setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
-    };
-    channel.bind('new-message', handleNewMessage);
-
-    return () => {
-      channel.unbind('new-message', handleNewMessage);
-      pusher.unsubscribe(chatChannelName(opportunityId));
-    };
+    return subscribeTenantChannel(chatChannelName(Number(params.opportunityId)), (channel) => {
+      const handleNewMessage = (message: ChatPushMessage) => {
+        setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
+      };
+      channel.bind('new-message', handleNewMessage);
+      return () => channel.unbind('new-message', handleNewMessage);
+    });
   }, [params.opportunityId]);
 
   useEffect(() => {

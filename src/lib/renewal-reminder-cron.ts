@@ -1,3 +1,4 @@
+import { forEachTenant } from './tenancy/jobs.ts';
 import { RenewalReminderService } from '@/services/renewal-reminder-service';
 
 type CronTask = {
@@ -42,7 +43,7 @@ export async function startRenewalReminderCron() {
     schedule.expression,
     async () => {
       try {
-        await RenewalReminderService.runDailyReminderScan();
+        await forEachTenant('Renewal reminder scan', () => RenewalReminderService.runDailyReminderScan());
       } catch (error) {
         console.error('Daily renewal reminder scan failed:', error);
       }

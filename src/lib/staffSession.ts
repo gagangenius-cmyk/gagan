@@ -6,6 +6,7 @@ import type { NextRequest, NextResponse } from 'next/server';
 import { generateToken, buildAuthSessionForEmployeeId, type AuthUser } from '@/lib/auth';
 import { createSession, rotateSession, setSessionCookies, revokeSessionByRefreshToken } from '@/lib/sessions';
 import { getClientIp } from '@/lib/rateLimiter';
+import { tokenAudience } from '@/lib/tenancy/host';
 
 const metaOf = (request: NextRequest) => ({
   ip: getClientIp(request),
@@ -15,7 +16,7 @@ const metaOf = (request: NextRequest) => ({
 /** Creates the session row and sets both cookies on `response`. */
 export async function startStaffSession(request: NextRequest, response: NextResponse, user: AuthUser): Promise<void> {
   const { sessionId, refreshToken } = await createSession(user.id, metaOf(request));
-  setSessionCookies(response, generateToken(user, sessionId), refreshToken);
+  setSessionCookies(response, generateToken(user, sessionId, tokenAudience(request.headers)), refreshToken);
 }
 
 /**
@@ -34,7 +35,7 @@ export async function refreshStaffSession(request: NextRequest, refreshToken: st
   }
   return {
     user,
-    accessToken: generateToken(user, rotation.sessionId),
+    accessToken: generateToken(user, rotation.sessionId, tokenAudience(request.headers)),
     refreshToken: rotation.refreshToken,
   };
 }

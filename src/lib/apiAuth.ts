@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken, type User } from '@/lib/auth';
+import { audienceMatches } from '@/lib/tenancy/host';
 
 const getToken = (request: NextRequest) =>
   request.cookies.get('auth-token')?.value ||
@@ -14,7 +15,9 @@ export function requireAuth(request: NextRequest, permissions?: string[]): User 
   const token = getToken(request);
   const user = token ? verifyToken(token) : null;
 
-  if (!user) {
+  // Multi-tenant mode: a token issued on another tenant's host is refused
+  // (src/proxy.ts strips it already; this is the second check).
+  if (!user || !audienceMatches(user as unknown as { aud?: unknown }, request.headers)) {
     return NextResponse.json({ error: 'Authentication is required' }, { status: 401 });
   }
 

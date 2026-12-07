@@ -1,4 +1,6 @@
-import { revalidateTag } from 'next/cache';
+import { revalidateTag, unstable_cache } from 'next/cache';
+import { isMultiTenant } from './tenancy/host.ts';
+import { currentTenant, runWithTenant, tenantKeyPrefix } from './tenancy/context.ts';
 
 // Shared cache-tag vocabulary for Next.js's built-in data cache
 // (unstable_cache), used to cache the expensive dashboard/report
@@ -28,8 +30,55 @@ export const CACHE_TAGS = {
 
 export type ReportCacheTag = typeof CACHE_TAGS[keyof typeof CACHE_TAGS];
 
-export function invalidateReportCaches(tags: ReportCacheTag[]): void {
-  for (const tag of tags) {
+type CacheOptions = { tags: ReportCacheTag[]; revalidate: number };
+
+/**
+ * unstable_cache, kept apart per tenant. unstable_cache keys entries only by
+ * the function's arguments and forbids reading request headers inside the
+ * cached function, so a plain unstable_cache would hand one company's
+ * dashboard to another. In multi-tenant mode each tenant gets its own cached
+ * function, with the tenant in its key parts and tags, and the computation
+ * runs with that tenant in scope (so its queries reach that tenant's DB).
+ */
+export function tenantCache<Args extends unknown[], Result>(
+  compute: (...args: Args) => Promise<Result>,
+  keyParts: string[],
+  options: CacheOptions,
+): (...args: Args) => Promise<Result> {
+  if (!isMultiTenant()) return unstable_cache(compute, keyParts, options);
+
+  const perTenant = new Map<string, (...args: Args) => Promise<Result>>();
+  return async (...args: Args) => {
+    const tenant = await currentTenant();
+    let cached = perTenant.get(tenant.slug);
+    if (!cached) {
+      const prefix = `t-${tenant.slug}:`;
+      cached = unstable_cache(compute, [prefix, ...keyParts], {
+        ...options,
+        tags: options.tags.map((tag) => `${prefix}${tag}`),
+      });
+      perTenant.set(tenant.slug, cached);
+    }
+    const run = cached;
+    return runWithTenant(tenant, () => run(...args));
+  };
+}
+
+/**
+ * Marks the current tenant's cached reports that read `tags` as stale.
+ * Never throws (a failed invalidation must not break the write it follows);
+ * callers need not await it.
+ */
+export async function invalidateReportCaches(tags: ReportCacheTag[]): Promise<void> {
+  let prefix: string;
+  try {
+    prefix = await tenantKeyPrefix();
+  } catch (error) {
+    console.error('Failed to resolve tenant for cache invalidation:', error);
+    return;
+  }
+  for (const baseTag of tags) {
+    const tag = `${prefix}${baseTag}`;
     try {
       // This Next.js build's revalidateTag requires an explicit cache-life
       // "profile" as a second argument (newer signature than the classic

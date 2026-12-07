@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CrmcForumLeadsContracts, CrmcForumLeads, CrmPayHistory, Crm3partyPayment, CrmEmployee, CrmBranch, CrmVendors } from '@/models';
 import { Op, QueryTypes } from 'sequelize';
-import { unstable_cache } from 'next/cache';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks';
-import { CACHE_TAGS } from '@/lib/reportCache';
+import { CACHE_TAGS, tenantCache } from '@/lib/reportCache';
 
 const toPlain = (row: any) => row?.get ? row.get({ plain: true }) : row;
 const toPlainArray = (rows: any[]) => rows.map(toPlain);
@@ -412,7 +411,7 @@ async function computeFinanceData(
     };
 }
 
-const getCachedFinanceData = unstable_cache(
+const getCachedFinanceData = tenantCache(
   computeFinanceData,
   ['reports-finance'],
   { tags: [CACHE_TAGS.leads, CACHE_TAGS.payments], revalidate: 60 },

@@ -3,7 +3,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
 import { requireClientAuth, isClientAuthError } from '@/lib/clientApiAuth';
-import { authorizeChannel } from '@/lib/pusherServer';
+import { authorizeChannel, realtimeChannelPrefix } from '@/lib/pusherServer';
 import { canViewAllBranches } from '@/lib/roleChecks';
 
 // Pusher's client SDK POSTs here (form-encoded: socket_id, channel_name)
@@ -15,9 +15,12 @@ import { canViewAllBranches } from '@/lib/roleChecks';
 // channel name and read their conversation — and "private-notifications-{userId}"
 // would let anyone read anyone else's notification feed live, the exact IDOR
 // /api/notifications GET was fixed to close (see that route's comment).
-const CHAT_CHANNEL_PATTERN = /^private-ops-chat-(\d+)$/;
-const NOTIFICATION_CHANNEL_PATTERN = /^private-notifications-(\d+)$/;
-const LEAD_POOL_CHANNEL_PATTERN = /^private-lead-pool-(\d+)$/;
+// Names are private-<tenant prefix><base> (see realtimeChannelPrefix()); the
+// prefix is stripped below only when it is this tenant's, so a channel of
+// another tenant never matches.
+const CHAT_CHANNEL_PATTERN = /^ops-chat-(\d+)$/;
+const NOTIFICATION_CHANNEL_PATTERN = /^notifications-(\d+)$/;
+const LEAD_POOL_CHANNEL_PATTERN = /^lead-pool-(\d+)$/;
 
 // Any authenticated staff member with operations access may join any case's
 // channel — this mirrors the existing GET/POST permission on
@@ -62,9 +65,11 @@ export async function POST(request: NextRequest) {
   const socketId = String(form.get('socket_id') || '');
   const channelName = String(form.get('channel_name') || '');
 
-  const chatMatch = CHAT_CHANNEL_PATTERN.exec(channelName);
-  const notificationMatch = NOTIFICATION_CHANNEL_PATTERN.exec(channelName);
-  const leadPoolMatch = LEAD_POOL_CHANNEL_PATTERN.exec(channelName);
+  const ownPrefix = `private-${await realtimeChannelPrefix()}`;
+  const baseName = channelName.startsWith(ownPrefix) ? channelName.slice(ownPrefix.length) : '';
+  const chatMatch = CHAT_CHANNEL_PATTERN.exec(baseName);
+  const notificationMatch = NOTIFICATION_CHANNEL_PATTERN.exec(baseName);
+  const leadPoolMatch = LEAD_POOL_CHANNEL_PATTERN.exec(baseName);
   if (!socketId || (!chatMatch && !notificationMatch && !leadPoolMatch)) {
     return NextResponse.json({ error: 'Invalid channel' }, { status: 400 });
   }

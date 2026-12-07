@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Send, MessageSquare } from 'lucide-react';
-import { getPusherClient, chatChannelName, type ChatPushMessage } from '@/lib/pusherClient';
+import { subscribeTenantChannel, chatChannelName, type ChatPushMessage } from '@/lib/pusherClient';
 import { useSmartPolling } from '@/hooks/useSmartPolling';
 
 interface ChatMessage {
@@ -57,19 +57,13 @@ export default function ClientChatPanel({ leadId, opportunityId }: ClientChatPan
   // arrive here the instant the other side sends, instead of waiting for
   // the next poll tick.
   useEffect(() => {
-    const pusher = getPusherClient();
-    if (!pusher) return;
-
-    const channel = pusher.subscribe(chatChannelName(opportunityId));
-    const handleNewMessage = (message: ChatPushMessage) => {
-      setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
-    };
-    channel.bind('new-message', handleNewMessage);
-
-    return () => {
-      channel.unbind('new-message', handleNewMessage);
-      pusher.unsubscribe(chatChannelName(opportunityId));
-    };
+    return subscribeTenantChannel(chatChannelName(opportunityId), (channel) => {
+      const handleNewMessage = (message: ChatPushMessage) => {
+        setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
+      };
+      channel.bind('new-message', handleNewMessage);
+      return () => channel.unbind('new-message', handleNewMessage);
+    });
   }, [opportunityId]);
 
   useEffect(() => {

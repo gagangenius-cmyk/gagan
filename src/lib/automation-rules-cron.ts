@@ -1,3 +1,4 @@
+import { forEachTenant } from './tenancy/jobs.ts';
 import { AutomationRulesService } from '@/services/automation-rules-service';
 
 type CronTask = {
@@ -42,7 +43,7 @@ export async function startAutomationRulesCron() {
     schedule.expression,
     async () => {
       try {
-        await AutomationRulesService.runScheduledRules();
+        await forEachTenant('Automation rules scan', () => AutomationRulesService.runScheduledRules());
       } catch (error) {
         console.error('Automation rules scan failed:', error);
       }

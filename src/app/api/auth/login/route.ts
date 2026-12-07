@@ -4,6 +4,7 @@ import { checkRateLimit, recordFailedAttempt, clearRateLimit, getClientIp } from
 import { isMfaEnabled } from '@/lib/mfa';
 import { captureError } from '@/lib/errorTracking';
 import { startStaffSession } from '@/lib/staffSession';
+import { tokenAudience } from '@/lib/tenancy/host';
 
 export async function POST(request: NextRequest) {
   try {
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
         mfaRequired: true,
         message: 'Enter your authenticator app code to continue',
       });
-      pendingResponse.cookies.set('mfa-pending-token', generateMfaPendingToken(authUser.id), {
+      pendingResponse.cookies.set('mfa-pending-token', generateMfaPendingToken(authUser.id, tokenAudience(request.headers)), {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',

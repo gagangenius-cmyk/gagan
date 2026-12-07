@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readFile } from 'fs/promises';
-import { resolveGeneratedDocumentPath, verifyStorageKeySignature } from '@/services/document-service';
+import { resolveGeneratedDocumentPath, tenantDocumentFolder, verifyStorageKeySignature } from '@/services/document-service';
 
 type RouteContext = { params: Promise<{ path?: string[] }> };
 
@@ -19,6 +19,12 @@ export async function GET(request: NextRequest, context: RouteContext) {
   const storageKey = segments.join('/');
   const expires = Number(request.nextUrl.searchParams.get('expires'));
   const signature = request.nextUrl.searchParams.get('signature') || '';
+
+  // A valid link of another workspace is still not served on this one.
+  const folder = await tenantDocumentFolder();
+  if (folder && !storageKey.startsWith(`${folder}/`)) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
 
   if (!verifyStorageKeySignature(storageKey, expires, signature)) {
     return NextResponse.json({ error: 'This link is invalid or has expired' }, { status: 403 });

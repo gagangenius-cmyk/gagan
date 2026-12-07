@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyClientToken, type ClientPrincipal } from '@/lib/clientAuth';
+import { audienceMatches } from '@/lib/tenancy/host';
 
 const getToken = (request: NextRequest) =>
   request.cookies.get('client-auth-token')?.value ||
@@ -15,7 +16,7 @@ export function requireClientAuth(request: NextRequest): ClientPrincipal | NextR
   const token = getToken(request);
   const client = token ? verifyClientToken(token) : null;
 
-  if (!client) {
+  if (!client || !audienceMatches(client as unknown as { aud?: unknown }, request.headers)) {
     return NextResponse.json({ error: 'Client authentication is required' }, { status: 401 });
   }
 

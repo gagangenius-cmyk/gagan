@@ -4,6 +4,7 @@ import { verifyLoginCode } from '@/lib/mfa';
 import { checkRateLimit, recordFailedAttempt, clearRateLimit, getClientIp } from '@/lib/rateLimiter';
 import { captureError } from '@/lib/errorTracking';
 import { startStaffSession } from '@/lib/staffSession';
+import { tokenAudience } from '@/lib/tenancy/host';
 
 // Second step of login for MFA-enrolled employees (see /api/auth/login,
 // which withholds the real auth-token cookie and issues a 5-minute
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'No pending login to verify. Please sign in again.' }, { status: 401 });
     }
 
-    const employeeId = verifyMfaPendingToken(pendingToken);
+    const employeeId = verifyMfaPendingToken(pendingToken, tokenAudience(request.headers));
     if (!employeeId) {
       return NextResponse.json({ message: 'This login attempt has expired. Please sign in again.' }, { status: 401 });
     }

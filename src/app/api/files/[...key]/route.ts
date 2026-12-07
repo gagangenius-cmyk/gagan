@@ -6,6 +6,7 @@ import { readStoredFile } from '@/lib/storage';
 import { sequelize } from '@/lib/sequelize';
 import { QueryTypes } from 'sequelize';
 import { INLINE_TYPES } from '@/lib/fileType';
+import { audienceMatches } from '@/lib/tenancy/host';
 
 export const runtime = 'nodejs';
 
@@ -96,14 +97,16 @@ export async function GET(request: NextRequest, context: { params: Promise<{ key
 
   const staffToken = request.cookies.get('auth-token')?.value
     || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  const staff = staffToken ? verifyToken(staffToken) : null;
+  const staffClaims = staffToken ? verifyToken(staffToken) : null;
+  const staff = staffClaims && audienceMatches(staffClaims as unknown as { aud?: unknown }, request.headers) ? staffClaims : null;
 
   let allowed = false;
   if (staff) {
     allowed = await staffMayRead(staff, key.split('/'));
   } else {
     const clientToken = request.cookies.get('client-auth-token')?.value;
-    const client = clientToken ? verifyClientToken(clientToken) : null;
+    const clientClaims = clientToken ? verifyClientToken(clientToken) : null;
+    const client = clientClaims && audienceMatches(clientClaims as unknown as { aud?: unknown }, request.headers) ? clientClaims : null;
     // Clients only ever see the documents they uploaded themselves.
     allowed = Boolean(client && key.startsWith(`client-portal-documents/${client.leadId}/`));
     if (!client) return NextResponse.json({ error: 'Authentication is required' }, { status: 401 });

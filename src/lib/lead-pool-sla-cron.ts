@@ -1,3 +1,4 @@
+import { forEachTenant } from './tenancy/jobs.ts';
 import { runSlaSweep, getSlaMinutes } from '@/lib/leadPool';
 
 type CronTask = {
@@ -47,10 +48,12 @@ export async function startLeadPoolSlaCron() {
     SCHEDULE_EXPRESSION,
     async () => {
       try {
-        const result = await runSlaSweep();
-        if (result.scanned > 0) {
-          console.log(`Lead pool SLA sweep: ${result.autoAssigned} auto-assigned, ${result.stillUnassignable} still unassignable (of ${result.scanned} overdue).`);
-        }
+        await forEachTenant('Lead pool SLA sweep', async () => {
+          const result = await runSlaSweep();
+          if (result.scanned > 0) {
+            console.log(`Lead pool SLA sweep: ${result.autoAssigned} auto-assigned, ${result.stillUnassignable} still unassignable (of ${result.scanned} overdue).`);
+          }
+        });
       } catch (error) {
         console.error('Lead pool SLA sweep failed:', error);
       }

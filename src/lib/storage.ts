@@ -12,12 +12,19 @@
 //
 // Every stored file is checked by content (src/lib/fileType.ts); the stored
 // content type comes from those bytes, never from the uploader.
+//
+// Multi-tenant mode: keys (and the /api/files/<key> URLs saved in tenant
+// databases) stay tenant-relative, but each tenant's files live under their
+// own folder, tenant-<id>/<key>. A key that names a record of another tenant
+// therefore never reaches that tenant's file, whatever the record ids.
 
 import crypto from 'crypto';
 import path from 'path';
 import { promises as fs } from 'fs';
 import { put } from '@vercel/blob';
 import { resolveAllowedType, type DetectedFileType } from '@/lib/fileType';
+import { isMultiTenant } from '@/lib/tenancy/host';
+import { currentTenant } from '@/lib/tenancy/context';
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 export const FILES_ROUTE_PREFIX = '/api/files/';
@@ -64,9 +71,16 @@ export function safeFileName(name: string): string {
   return (base || 'file').slice(0, 80);
 }
 
-/** Absolute path for a key, guaranteed to be inside the storage root. */
-export function resolveKeyPath(key: string): string {
-  const root = storageRoot();
+/** Where the current tenant's keys live: `tenant-<id>` (multi) or '' (single). */
+async function tenantFolder(): Promise<string> {
+  if (!isMultiTenant()) return '';
+  return `tenant-${(await currentTenant()).id}`;
+}
+
+/** Absolute path for a key, guaranteed to be inside the current tenant's storage root. */
+export async function resolveKeyPath(key: string): Promise<string> {
+  const folder = await tenantFolder();
+  const root = folder ? path.join(storageRoot(), folder) : storageRoot();
   const full = path.resolve(root, sanitizeKey(key));
   if (!full.startsWith(root + path.sep)) throw new UploadRejectedError('Invalid file path', 400);
   return full;
@@ -116,11 +130,12 @@ export async function storeFile(data: File | Blob | Buffer | string, options: St
   const key = `${prefix}/${crypto.randomUUID()}-${stem}.${type.ext}`;
 
   if (driver() === 'blob') {
-    const blob = await put(key, buffer, { access: 'public', contentType: type.mime, addRandomSuffix: true });
+    const folder = await tenantFolder();
+    const blob = await put(folder ? `${folder}/${key}` : key, buffer, { access: 'public', contentType: type.mime, addRandomSuffix: true });
     return { url: blob.url, key, contentType: type.mime, size: buffer.length };
   }
 
-  const full = resolveKeyPath(key);
+  const full = await resolveKeyPath(key);
   await fs.mkdir(path.dirname(full), { recursive: true });
   await fs.writeFile(full, buffer, { flag: 'wx', mode: 0o640 });
   return { url: `${FILES_ROUTE_PREFIX}${key}`, key, contentType: type.mime, size: buffer.length };
@@ -129,8 +144,9 @@ export async function storeFile(data: File | Blob | Buffer | string, options: St
 export async function readStoredFile(key: string): Promise<{ data: Buffer; contentType: string } | null> {
   let full: string;
   try {
-    full = resolveKeyPath(key);
-  } catch {
+    full = await resolveKeyPath(key);
+  } catch (error) {
+    if (!(error instanceof UploadRejectedError)) throw error;
     return null;
   }
   try {
@@ -167,7 +183,7 @@ export async function storeUpload(
 export async function deleteStoredFile(url: string): Promise<void> {
   if (url.startsWith(FILES_ROUTE_PREFIX)) {
     try {
-      await fs.unlink(resolveKeyPath(decodeURIComponent(url.slice(FILES_ROUTE_PREFIX.length))));
+      await fs.unlink(await resolveKeyPath(decodeURIComponent(url.slice(FILES_ROUTE_PREFIX.length))));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }

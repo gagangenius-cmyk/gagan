@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { getRedis } from '@/lib/redis';
+import { tenantKeyPrefix } from '@/lib/tenancy/context';
 
 // Sliding-window rate limiter.
 // - With REDIS_URL set: counters live in Redis (sorted set per key), so limits
@@ -9,6 +10,10 @@ import { getRedis } from '@/lib/redis';
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_ATTEMPTS = 5;
 const KEY_PREFIX = 'rl:';
+
+// Multi-tenant mode: buckets are per tenant ("t-acme:<ip>:<email>"), so the
+// same username on two workspaces never shares (or locks out) a counter.
+const scopedKey = async (key: string) => `${await tenantKeyPrefix()}${key}`;
 
 type LimitOptions = { windowMs?: number; maxAttempts?: number };
 type LimitResult = { allowed: boolean; retryAfterSeconds: number };
@@ -48,7 +53,8 @@ setInterval(() => {
 // ── public API ──────────────────────────────────────────────────────────────
 
 /** Is another attempt allowed for this key right now? Does not count an attempt. */
-export async function checkRateLimit(key: string, options?: LimitOptions): Promise<LimitResult> {
+export async function checkRateLimit(baseKey: string, options?: LimitOptions): Promise<LimitResult> {
+  const key = await scopedKey(baseKey);
   const windowMs = options?.windowMs ?? WINDOW_MS;
   const maxAttempts = options?.maxAttempts ?? MAX_ATTEMPTS;
   const redis = getRedis();
@@ -76,7 +82,8 @@ export async function checkRateLimit(key: string, options?: LimitOptions): Promi
 }
 
 /** Counts one attempt (e.g. a failed login, or any request for per-request limits). */
-export async function recordFailedAttempt(key: string, options?: { windowMs?: number }): Promise<void> {
+export async function recordFailedAttempt(baseKey: string, options?: { windowMs?: number }): Promise<void> {
+  const key = await scopedKey(baseKey);
   const windowMs = options?.windowMs ?? WINDOW_MS;
   const redis = getRedis();
   if (redis) {
@@ -92,7 +99,8 @@ export async function recordFailedAttempt(key: string, options?: { windowMs?: nu
   memoryRecord(key, windowMs);
 }
 
-export async function clearRateLimit(key: string): Promise<void> {
+export async function clearRateLimit(baseKey: string): Promise<void> {
+  const key = await scopedKey(baseKey);
   attemptsByKey.delete(key);
   const redis = getRedis();
   if (redis) {

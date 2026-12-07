@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ClientPortalService } from '@/services/client-portal-service';
 import { generateClientToken } from '@/lib/clientAuth';
 import { checkRateLimit, recordFailedAttempt, clearRateLimit, getClientIp } from '@/lib/rateLimiter';
+import { tokenAudience } from '@/lib/tenancy/host';
 
 export async function POST(request: NextRequest) {
   try {
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
     }
     await clearRateLimit(rateLimitKey);
 
-    const token = generateClientToken({ leadId: client.leadId, email: client.email, name: client.name });
+    const token = generateClientToken({ leadId: client.leadId, email: client.email, name: client.name }, tokenAudience(request.headers));
 
     const response = NextResponse.json({
       client: { leadId: client.leadId, email: client.email, name: client.name, mustChangePassword: client.mustChangePassword },

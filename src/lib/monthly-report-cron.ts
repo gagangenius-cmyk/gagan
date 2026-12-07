@@ -1,3 +1,4 @@
+import { forEachTenant } from './tenancy/jobs.ts';
 import { MonthlyReportService } from '@/services/monthly-report-service';
 
 type CronTask = {
@@ -42,7 +43,7 @@ export async function startMonthlyReportCron() {
     schedule.expression,
     async () => {
       try {
-        await MonthlyReportService.runMonthlyReportScan();
+        await forEachTenant('Monthly report scan', () => MonthlyReportService.runMonthlyReportScan());
       } catch (error) {
         console.error('Monthly report scan failed:', error);
       }

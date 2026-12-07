@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
-import { unstable_cache } from 'next/cache';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
-import { CACHE_TAGS } from '@/lib/reportCache';
+import { CACHE_TAGS, tenantCache } from '@/lib/reportCache';
 
 let dbInitialized = false;
 const ensureDB = async () => {
@@ -302,7 +301,7 @@ async function computeAnalyticsData(isBM: boolean, isCounselor: boolean, userBra
   };
 }
 
-const getCachedAnalyticsData = unstable_cache(
+const getCachedAnalyticsData = tenantCache(
   computeAnalyticsData,
   ['analytics'],
   { tags: [CACHE_TAGS.leads, CACHE_TAGS.appointments, CACHE_TAGS.payments, CACHE_TAGS.employees], revalidate: 60 },

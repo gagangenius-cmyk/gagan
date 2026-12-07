@@ -8,11 +8,10 @@ import {
   CrmRegion
 } from '@/models'
 import { Op, QueryTypes } from 'sequelize'
-import { unstable_cache } from 'next/cache'
 import { sequelize } from '@/lib/sequelize'
 import { requireAuth, isAuthError } from '@/lib/apiAuth'
 import { isBranchManagerOrCeo, isCeo } from '@/lib/roleChecks'
-import { CACHE_TAGS } from '@/lib/reportCache'
+import { CACHE_TAGS, tenantCache } from '@/lib/reportCache'
 
 const toPlain = (row: any) => row?.get ? row.get({ plain: true }) : row
 const numericValue = (value: unknown) => Number(value || 0)
@@ -422,7 +421,7 @@ async function computeReportData(
     return reportData
 }
 
-const getCachedReportData = unstable_cache(
+const getCachedReportData = tenantCache(
   computeReportData,
   ['reports'],
   { tags: [CACHE_TAGS.leads, CACHE_TAGS.appointments, CACHE_TAGS.payments, CACHE_TAGS.employees], revalidate: 60 },

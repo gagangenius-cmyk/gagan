@@ -4,6 +4,8 @@ import path from 'path';
 import { mkdir, writeFile } from 'fs/promises';
 import { put } from '@vercel/blob';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { hostFromHeaders, isMultiTenant } from '@/lib/tenancy/host';
+import { currentTenant } from '@/lib/tenancy/context';
 
 type DocumentType = 'payslip' | 'experience_letter' | 'relieving_letter' | 'client_form_template';
 type DocumentInput = {
@@ -193,6 +195,34 @@ export const verifyStorageKeySignature = (storageKey: string, expiresAtMs: numbe
 
 export const resolveGeneratedDocumentPath = (storageKey: string) => path.join(storageRoot, storageKey);
 
+/**
+ * Multi-tenant mode: every generated document key starts with the tenant's
+ * folder (tenant-<id>/...), which is part of what the link signs, and
+ * /api/generated-documents serves only keys in the current tenant's folder.
+ */
+export async function tenantDocumentFolder(): Promise<string> {
+  if (!isMultiTenant()) return '';
+  return `tenant-${(await currentTenant()).id}`;
+}
+
+/** Links point at the tenant's own host in multi-tenant mode, else APP_URL. */
+async function documentBaseUrl(): Promise<string> {
+  if (!isMultiTenant()) return publicBaseUrl;
+  try {
+    const { headers } = await import('next/headers');
+    const requestHeaders = await headers();
+    const host = hostFromHeaders(requestHeaders);
+    if (host) {
+      const proto = requestHeaders.get('x-forwarded-proto')?.split(',')[0].trim()
+        || (host === 'localhost' || host.endsWith('.localhost') ? 'http' : 'https');
+      return `${proto}://${host}`;
+    }
+  } catch {
+    // Outside a request (scheduled job): fall back to APP_URL.
+  }
+  return publicBaseUrl;
+}
+
 export class DocumentService {
   static async generateAndStorePdf(input: DocumentInput): Promise<StoredDocument> {
     // Local disk only works when this process both writes and later serves the
@@ -204,7 +234,8 @@ export class DocumentService {
     const explicitProvider = (process.env.DOCUMENT_STORAGE_PROVIDER || '').toLowerCase();
     const provider = explicitProvider || (process.env.BLOB_READ_WRITE_TOKEN ? 'blob' : 'local');
     const fileName = input.fileName.endsWith('.pdf') ? input.fileName : `${input.fileName}.pdf`;
-    const storageKey = `${input.type}/${Date.now()}-${fileName.replace(/[^a-zA-Z0-9._-]/g, '-')}`;
+    const folder = await tenantDocumentFolder();
+    const storageKey = `${folder ? `${folder}/` : ''}${input.type}/${Date.now()}-${fileName.replace(/[^a-zA-Z0-9._-]/g, '-')}`;
     const pdf = input.pdfBuffer || makeSimplePdf(input.title, input.lines);
 
     const expiresAt = new Date(Date.now() + (input.expiresInDays || 7) * 24 * 60 * 60 * 1000);
@@ -249,7 +280,7 @@ export class DocumentService {
     await writeFile(fullPath, pdf);
 
     const signature = signStorageKey(storageKey, expiresAt);
-    const signedUrl = `${publicBaseUrl}/api/generated-documents/${storageKey}?expires=${expiresAt.getTime()}&signature=${signature}`;
+    const signedUrl = `${await documentBaseUrl()}/api/generated-documents/${storageKey}?expires=${expiresAt.getTime()}&signature=${signature}`;
 
     return {
       provider: 'local',

@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { QueryTypes } from 'sequelize';
-import { unstable_cache } from 'next/cache';
 import { sequelize, connectDB } from '@/lib/sequelize';
 import { getBranchTaxInfo } from '@/lib/branchTax';
 import { requireAuth, isAuthError } from '@/lib/apiAuth';
-import { CACHE_TAGS } from '@/lib/reportCache';
+import { CACHE_TAGS, tenantCache } from '@/lib/reportCache';
 import { safeErrorMessage } from '@/lib/apiError';
 
 let dbInitialized = false;
@@ -505,7 +504,7 @@ async function computeDashboardData(
 // 60s safety-net TTL: covers appointment/opportunity/employee-count changes
 // that aren't wired to an explicit revalidateTag call. Lead and payment
 // writes invalidate immediately (see the comment above computeDashboardData).
-const getCachedDashboardData = unstable_cache(
+const getCachedDashboardData = tenantCache(
   computeDashboardData,
   ['admin-dashboard'],
   { tags: [CACHE_TAGS.leads, CACHE_TAGS.appointments, CACHE_TAGS.payments, CACHE_TAGS.employees], revalidate: 60 },

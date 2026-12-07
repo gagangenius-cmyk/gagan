@@ -1,4 +1,6 @@
 import Pusher from 'pusher';
+import { isMultiTenant } from './tenancy/host.ts';
+import { currentTenant } from './tenancy/context.ts';
 
 // Real-time transport for (1) the client<->case-officer chat
 // (crm_client_conversations) and (2) the internal employee notification bell
@@ -35,6 +37,21 @@ function getPusher(): Pusher | null {
   return pusherInstance;
 }
 
+/**
+ * One Pusher app serves every tenant, so channel names carry the tenant
+ * ("private-t4-notifications-12"); without it employee 12 of one company
+ * would receive employee 12 of another company's notifications. '' in
+ * single-tenant mode. The browser gets it from /api/pusher/config.
+ */
+export async function realtimeChannelPrefix(): Promise<string> {
+  if (!isMultiTenant()) return '';
+  return `t${(await currentTenant()).id}-`;
+}
+
+/** Full private channel name for a base name such as chatChannelName(7). */
+export const privateChannel = async (baseName: string): Promise<string> =>
+  `private-${await realtimeChannelPrefix()}${baseName}`;
+
 export const isRealtimeChatConfigured = (): boolean => getPusher() !== null;
 
 // Keyed on opportunityId alone (not leadId too) - an opportunity belongs to
@@ -42,7 +59,7 @@ export const isRealtimeChatConfigured = (): boolean => getPusher() !== null;
 // page only has opportunityId available client-side (leadId lives in its
 // server-side session, not exposed to the browser).
 export const chatChannelName = (opportunityId: number): string =>
-  `private-ops-chat-${opportunityId}`;
+  `ops-chat-${opportunityId}`;
 
 export interface ChatPushMessage {
   id: number;
@@ -59,7 +76,7 @@ export async function pushChatMessage(opportunityId: number, message: ChatPushMe
   const pusher = getPusher();
   if (!pusher) return;
   try {
-    await pusher.trigger(chatChannelName(opportunityId), 'new-message', message);
+    await pusher.trigger(await privateChannel(chatChannelName(opportunityId)), 'new-message', message);
   } catch (error) {
     console.error('Failed to push chat message via Pusher:', error);
   }
@@ -79,7 +96,7 @@ export function authorizeChannel(
 // combine with the userId-in-query-string mistake that /api/notifications
 // GET had before it was fixed to always derive the user from the auth token.
 export const notificationChannelName = (userId: number): string =>
-  `private-notifications-${userId}`;
+  `notifications-${userId}`;
 
 export interface NotificationPushPayload {
   id: number;
@@ -104,7 +121,7 @@ export async function pushNotification(userId: number, notification: Notificatio
   const pusher = getPusher();
   if (!pusher) return;
   try {
-    await pusher.trigger(notificationChannelName(userId), 'new-notification', notification);
+    await pusher.trigger(await privateChannel(notificationChannelName(userId)), 'new-notification', notification);
   } catch (error) {
     console.error('Failed to push notification via Pusher:', error);
   }
@@ -114,7 +131,7 @@ export async function pushNotification(userId: number, notification: Notificatio
 // sees the same claims/arrivals live, matching the branch-scoping the pool
 // API itself already enforces (see src/lib/leadPool.ts, src/app/api/admin/lead-pool).
 export const leadPoolChannelName = (branchId: number): string =>
-  `private-lead-pool-${branchId}`;
+  `lead-pool-${branchId}`;
 
 export type LeadPoolEvent = 'lead-pool:new' | 'lead-pool:claimed';
 
@@ -129,7 +146,7 @@ export async function pushLeadPoolEvent(
   const pusher = getPusher();
   if (!pusher) return;
   try {
-    await pusher.trigger(leadPoolChannelName(branchId), event, payload);
+    await pusher.trigger(await privateChannel(leadPoolChannelName(branchId)), event, payload);
   } catch (error) {
     console.error('Failed to push lead pool event via Pusher:', error);
   }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sequelize } from '@/lib/sequelize';
 import { safeErrorMessage } from '@/lib/apiError';
+import { isMultiTenant } from '@/lib/tenancy/host';
+import { controlPool } from '@/lib/tenancy/control';
 
 // Standard uptime/readiness endpoint - deliberately public (no requireAuth):
 // load balancers, container orchestrators, and external uptime monitors
@@ -19,7 +21,15 @@ export const dynamic = 'force-dynamic';
 async function checkDatabase(): Promise<{ connected: boolean; latencyMs: number; error?: string }> {
   const start = Date.now();
   try {
-    await sequelize.query('SELECT 1');
+    // Multi-tenant mode: probes reach the app on a bare host that belongs to
+    // no tenant, so check the database server (no tenant database selected)
+    // and the control plane instead.
+    if (isMultiTenant()) {
+      await sequelize.query('SELECT 1', { tenantless: true } as Parameters<typeof sequelize.query>[1]);
+      await controlPool().query('SELECT 1');
+    } else {
+      await sequelize.query('SELECT 1');
+    }
     return { connected: true, latencyMs: Date.now() - start };
   } catch (error) {
     return {

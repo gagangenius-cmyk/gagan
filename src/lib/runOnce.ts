@@ -7,6 +7,11 @@
 // metadata lock) each time. Schema changes belong in migrations; until those
 // checks are moved there, this makes each one cost a single round trip per
 // process instead of one per request.
+//
+// Multi-tenant mode: "once" means once per tenant database, so the key is
+// prefixed with the current tenant.
+
+import { tenantKeyPrefix } from './tenancy/context.ts';
 
 declare global {
   var __dmRunOnce: Map<string, Promise<unknown>> | undefined;
@@ -14,7 +19,8 @@ declare global {
 
 const tasks: Map<string, Promise<unknown>> = (globalThis.__dmRunOnce ??= new Map());
 
-export function runOnce<T>(key: string, task: () => Promise<T>): Promise<T> {
+export async function runOnce<T>(baseKey: string, task: () => Promise<T>): Promise<T> {
+  const key = `${await tenantKeyPrefix()}${baseKey}`;
   const existing = tasks.get(key) as Promise<T> | undefined;
   if (existing) return existing;
   const promise = task().catch((error) => {
